@@ -264,6 +264,15 @@ def handle_update():
     if not version or "dev" in version or "main" in version:
         print("【在线更新】当前版本为开发版本，更新功能已关闭。")
         return
+    from update_version import is_newer_release
+
+    newer = is_newer_release(genv.get("VERSION"), genv.get("CLOUD_VERSION"))
+    if newer is None:
+        print("【在线更新】版本格式无法识别，跳过更新检查。")
+        return
+    if not newer:
+        print("【在线更新】当前版本不低于云端版本。")
+        return
     # 延后导入：避免在工作目录切换前导入 cloudRes/logutil 导致 log.txt 写入启动目录（如 bat 文件夹）
     from cloudRes import CloudRes
 
@@ -272,11 +281,7 @@ def handle_update():
     from updater_dialog import UpdateDialog, web_url
 
     ignoredVersions=genv.get("ignoredVersions",[])
-    #ignoredVersions=[]
-    if genv.get("CLOUD_VERSION")==genv.get("VERSION"):
-        print("【在线更新】当前版本已是最新版本。")
-        return
-    elif not genv.get("CLOUD_VERSION") in ignoredVersions:
+    if not genv.get("CLOUD_VERSION") in ignoredVersions:
         print(f"【在线更新】工具有新版本：{genv.get('CLOUD_VERSION')}。")
         cloud = CloudRes()
         dialog = UpdateDialog(
