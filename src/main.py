@@ -37,6 +37,7 @@ def parse_command_line_args():
     arg_parser.add_argument('--download', type=str, default="", help='下载任务文件绝对路径')
     arg_parser.add_argument('--uri', type=str, default="", help='处理 idvlogin:// URI Scheme 调用')
     arg_parser.add_argument('--open-ui', action='store_true', help='启动后直接打开渠道服管理界面')
+    arg_parser.add_argument("--finish-hotfix", action="store_true", help=argparse.SUPPRESS)
     arg_parser.add_argument('--proxy-port', type=int, default=10717, help='mitmproxy 监听端口 (默认 10717)')
     arg_parser.add_argument('--debug', action='store_true', help='开发调试：使用 mitmweb 打开 Web 代理界面 (默认 http://127.0.0.1:8081/)')
     arg_parser.add_argument('--mock-version', default=None, help='源码调试时向前端模拟工具版本（默认 v6.3.3-beta，不影响更新策略）')
@@ -263,6 +264,15 @@ def handle_update():
     if not version or "dev" in version or "main" in version:
         print("【在线更新】当前版本为开发版本，更新功能已关闭。")
         return
+    from update_version import is_newer_release
+
+    newer = is_newer_release(genv.get("VERSION"), genv.get("CLOUD_VERSION"))
+    if newer is None:
+        print("【在线更新】版本格式无法识别，跳过更新检查。")
+        return
+    if not newer:
+        print("【在线更新】当前版本不低于云端版本。")
+        return
     # 延后导入：避免在工作目录切换前导入 cloudRes/logutil 导致 log.txt 写入启动目录（如 bat 文件夹）
     from cloudRes import CloudRes
 
@@ -271,11 +281,7 @@ def handle_update():
     from updater_dialog import UpdateDialog, web_url
 
     ignoredVersions=genv.get("ignoredVersions",[])
-    #ignoredVersions=[]
-    if genv.get("CLOUD_VERSION")==genv.get("VERSION"):
-        print("【在线更新】当前版本已是最新版本。")
-        return
-    elif not genv.get("CLOUD_VERSION") in ignoredVersions:
+    if not genv.get("CLOUD_VERSION") in ignoredVersions:
         print(f"【在线更新】工具有新版本：{genv.get('CLOUD_VERSION')}。")
         cloud = CloudRes()
         dialog = UpdateDialog(
@@ -576,10 +582,6 @@ def initialize():
         #except Exception as e:
         #    logger.error(f"首次使用创建快捷方式失败: {e}")
             
-    try:
-        setup_shortcuts()
-    except:
-        logger.error("创建快捷方式失败")
     from run_once import run_once
     try:
         run_once()
@@ -1052,12 +1054,6 @@ def generate_certificates_if_needed():
     if need_regen:
         logger.info("证书初始化成功!")
 
-
-def setup_shortcuts():
-    """设置快捷方式"""
-    from shortcutmgr import ShortcutMgr
-    shortcutMgr_instance = ShortcutMgr()
-    shortcutMgr_instance.handle_shortcuts()
 
 def setup_network_proxy(proxy_port):
     """Set up the mitmproxy-based network proxy.
@@ -1636,7 +1632,10 @@ def main(cli_args=None):
 
         # hotfix: apply if needed (may restart process)
         if can_run_hotfix:
-            hotfixmgr.handle_if_needed(m_cloudres)
+            hotfixmgr.handle_if_needed(m_cloudres, finish_hotfix=cli_args.finish_hotfix)
+        # The argument follows the startup relaunch, then clears on normal entry.
+        if cli_args.finish_hotfix:
+            sys.argv[:] = [arg for arg in sys.argv if arg != "--finish-hotfix"]
 
         welcome()
         handle_update()

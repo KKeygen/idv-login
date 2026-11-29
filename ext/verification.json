@@ -25,6 +25,12 @@
   },
   {
     "module": "src.account_list_policy",
+    "marshal_sha256": "4f6528262a4f90593c828b23a3fa3554acb15a10b2a1df7a30a68085076f08c8",
+    "source_sha256": "1ac8a1b8dd9649f6005664961886b60c8c14542cb1d75a4f6943e9bca34e59a0",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
+  },
+  {
+    "module": "src.account_list_policy",
     "marshal_sha256": "7022ca1b7a4ac45e33629153cb7502924009ab3b46a8fb17e53abb34dbf788f6",
     "source_sha256": "e511cd8929140dbe18d05943e195339cd57c731a77a81572e65b2f4c80ba6928",
     "commit_sha": "4a51058d33e3bc7e2ce05dee356cd2c888aa2c19"
@@ -124,6 +130,12 @@
     "marshal_sha256": "01a4289a94d297b8b5f47927f74d5c395fd2b7e7eacd228ad992895e6336b043",
     "source_sha256": "0349fbe99f962d7f186c16328a6a78abf0ff85fb8f4161119c6a02858b5b1117",
     "commit_sha": "5a63fc107f4ed17d04e1d22a2b95acd07b64ee8f"
+  },
+  {
+    "module": "src.buildinfo",
+    "marshal_sha256": "9c771a3cd1fcc7a3cd632db18401aba09a0a4b11b9f608dc78a7ddd4f87213be",
+    "source_sha256": "054620989d8962a4773f597a36fc270137b79ac12ebee32b0ba3f4e966a2442c",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
   },
   {
     "module": "src.buildinfo",
@@ -517,6 +529,12 @@
   },
   {
     "module": "src.channelHandler.WebLoginUtils_windows",
+    "marshal_sha256": "e77ab800b0d1516a3499da7c003a367031959e6cf45f292fe5e2d915ed71f560",
+    "source_sha256": "62a41c5b666dae02e368719e907512a26dca50dbe7d93091b781a7354c733aa3",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
+  },
+  {
+    "module": "src.channelHandler.WebLoginUtils_windows",
     "marshal_sha256": "1a771d3e9e5b18b98cd894319c29f3b4740c51891929c1674de4f5ad4a4fa63c",
     "source_sha256": "e3e1ca4f57d7ddf13d7750601e8be56edb417d8b6ac84b5544958143c2877bda",
     "commit_sha": "0cee1f6b5c03b93d999a94bfc6e4baf745456d1b"
@@ -526,6 +544,12 @@
     "marshal_sha256": "d614c6bc3cbbef07a9f03e0730331b4aa69009e77110fc8d6e3454bc7a6c3210",
     "source_sha256": "09699edd3a47d2ddb11840df489fcc556795d10529230f0c6e931157ccc7cdec",
     "commit_sha": "0245fed1f5c80248fb5cac4b706aa611d79c7b8f"
+  },
+  {
+    "module": "src.channelHandler.baiduChannelHandler",
+    "marshal_sha256": "017e04f9f1d9899ae155da87bbcf2d2f6e3246329fbc8061931b03249e18b81b",
+    "source_sha256": "4d2e3f8ffdc4e56696e39478a3429aaa0516c30e165dd7d3c9023dc9ccc6ab31",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
   },
   {
     "module": "src.channelHandler.baiduChannelHandler",
@@ -568,6 +592,12 @@
     "marshal_sha256": "fd47ddfeb5ae09a004b5be6728ac417be5d14d8bec083f5b2f6a6fed6c189879",
     "source_sha256": "5df5ea01248ebd99dc24fe82a9dfd5d44fb1a6bd19d83ba7707b057799caf40a",
     "commit_sha": "8c980e1079cdd654d5c009f2385062dca945a67b"
+  },
+  {
+    "module": "src.channelHandler.bilibiliChannelHandler",
+    "marshal_sha256": "0001b55b05a14344eed3d50c24d983d81da5b281f012de161d55d56c5468e6f0",
+    "source_sha256": "e0f25c5bf6296b15006f27a07d1ecbd06e5a05c974886391168c0e5630afa205",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
   },
   {
     "module": "src.channelHandler.bilibiliChannelHandler",
@@ -660,6 +690,12 @@
     "commit_sha": "0245fed1f5c80248fb5cac4b706aa611d79c7b8f"
   },
   {
+    "module": "src.channelHandler.guopanChannelHandler",
+    "marshal_sha256": "8b0f7fa1c664278f20bafdb05fe99379ddf22fc04cd75caaa0d4f3418eb6326f",
+    "source_sha256": "eae18f9d3fc12e090777356447006460b3d4e9d81e5cb683377d770a91fd28f9",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
+  },
+  {
     "module": "src.channelHandler.guopanLogin.__init__",
     "marshal_sha256": "200f88de0f19c9deb4e86ce965d1ff3184080d6e18f4f3d034eec8b1834d2346",
     "source_sha256": "9462cc62f01c17c7a66a3cdcba54c9da097e44fc485962b11747b931abdc1166",
@@ -688,6 +724,12 @@
     "marshal_sha256": "558a87dc4f22aa264d5fb60b21a945564cd630eb53ded3b6288ed9ab7b0e26ea",
     "source_sha256": "0127d4b5bc972727f5e6ccbddb7b2cd35abb58f6cf1ae322279a888f7d7380b0",
     "commit_sha": "0cee1f6b5c03b93d999a94bfc6e4baf745456d1b"
+  },
+  {
+    "module": "src.channelHandler.honorChannelHandler",
+    "marshal_sha256": "477484ac0d0a9c5469ff126a5c9a86fba35debce5a19958ddf5d3a7fe41f3e0f",
+    "source_sha256": "15fa407dcc3ad83a9f69a16fc613a1f8bf05bdd916afbe3abaa6405634e2c93b",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
   },
   {
     "module": "src.channelHandler.honorChannelHandler",
@@ -763,6 +805,12 @@
   },
   {
     "module": "src.channelHandler.honorLogin.honorChannel_windows",
+    "marshal_sha256": "666db8e52bc993387a0bd0762f9cd6dc4cbd723bde6c95ef8a0f7b497210c25e",
+    "source_sha256": "803ee89cfd69e145de2d42f1d83be2fad9a6f89c7ef903264506189a5bbceb3d",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
+  },
+  {
+    "module": "src.channelHandler.honorLogin.honorChannel_windows",
     "marshal_sha256": "c9c3548811f88e93962e1cf4fdb1f46bc5766fb3ecc72bde022dbc43696cc41b",
     "source_sha256": "cfba4b4a1c8c82d4273425767ebf13cdd93e78db4c3ded053ecd3c95b6f2af3a",
     "commit_sha": "0245fed1f5c80248fb5cac4b706aa611d79c7b8f"
@@ -772,6 +820,12 @@
     "marshal_sha256": "cb941eb6aa25bf1c83bed6fbd66e41214e535338cddefab54af51999b553e21a",
     "source_sha256": "da55b77c997fe24d30f5066ff14d4554cfe5a6b1c256b206b909fd7d05b1fd5b",
     "commit_sha": "0cee1f6b5c03b93d999a94bfc6e4baf745456d1b"
+  },
+  {
+    "module": "src.channelHandler.honorLogin.session",
+    "marshal_sha256": "c8ef17596d1b893ed0cd52a4b13ee771968ce126b0d0a25c7e84c1560b87641a",
+    "source_sha256": "0a1980c85a3b71b801f9d534615a657ae62466684aaf1682e0eef065cf345b53",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
   },
   {
     "module": "src.channelHandler.honorLogin.session",
@@ -984,6 +1038,12 @@
     "commit_sha": "0245fed1f5c80248fb5cac4b706aa611d79c7b8f"
   },
   {
+    "module": "src.channelHandler.lenovoChannelHandler",
+    "marshal_sha256": "ff32c520ac3d0898826d3aa21ad0c86ee9b39b39dbf1f871d0d0768651f77225",
+    "source_sha256": "efc3f76ca6dc1d21b539b79e2780b02660d277d3edbce4b5f5d2634b13df210e",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
+  },
+  {
     "module": "src.channelHandler.lenovoLogin.__init__",
     "marshal_sha256": "200f88de0f19c9deb4e86ce965d1ff3184080d6e18f4f3d034eec8b1834d2346",
     "source_sha256": "9462cc62f01c17c7a66a3cdcba54c9da097e44fc485962b11747b931abdc1166",
@@ -1030,6 +1090,12 @@
     "marshal_sha256": "fe18f0bae3463135a0cf9ac84f7482b93975ba2c40ecf5e29245bce820aa1666",
     "source_sha256": "b3bad77ddf0601f0f7d308e97b63100b3bd01a7efb6649e75b137101e25ab581",
     "commit_sha": "0cee1f6b5c03b93d999a94bfc6e4baf745456d1b"
+  },
+  {
+    "module": "src.channelHandler.m4399ChannelHandler",
+    "marshal_sha256": "e43a46d7aa6a266d5ce167f5f6d4f48ad71944e314b623ec07381fe598553440",
+    "source_sha256": "d7a35530391a44b3092d6a6e97653f9efc9ad95260c91c1e5a0200f4206fbc32",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
   },
   {
     "module": "src.channelHandler.m4399Login.__init__",
@@ -1084,6 +1150,12 @@
     "marshal_sha256": "903ca9e26300ddfb2dd59225bca8c0232d3201a0836fde077abbc67e135c8eb8",
     "source_sha256": "2b4aed87bc32d268d7c770f03607866af0ee624e1fdfe55892f1911a85d021b3",
     "commit_sha": "f6e5a8d4418fedee69dda3c000bd00f446fc6949"
+  },
+  {
+    "module": "src.channelHandler.miChannelHandler",
+    "marshal_sha256": "b7b25d3eb9d425c945cfb9217930918591a2ecf1d6f54ef76fd213cea55c09ec",
+    "source_sha256": "2f9a515e32857ea75c07302f1c39324d02eb862629bd4d0c041ff42c17aeb2b0",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
   },
   {
     "module": "src.channelHandler.miChannelHandler",
@@ -1284,6 +1356,12 @@
     "commit_sha": "44f6f304685733081fdcf10cfee603d2c9f73662"
   },
   {
+    "module": "src.channelHandler.oppoChannelHandler",
+    "marshal_sha256": "7087bb0389196b65a8c2249978f3f7b89d0666b9deb6f2a2f4e4a28d28cfbc85",
+    "source_sha256": "fb3fc2285518ad6f447d3fd77ba56a487f7e500476b8ab97fff1a2223fcf346d",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
+  },
+  {
     "module": "src.channelHandler.oppoGameSdk.__init__",
     "marshal_sha256": "200f88de0f19c9deb4e86ce965d1ff3184080d6e18f4f3d034eec8b1834d2346",
     "source_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1366,6 +1444,12 @@
     "marshal_sha256": "3b9150ff5e51d3a5d8c54b80bff15049f33a5b17c88eee966df19d957ee08614",
     "source_sha256": "9fe68d7657caf4057f666f7261090c614b3b8798ac2960867373bd5821409d10",
     "commit_sha": "bd5ddfe5044f048a4f9cf6880a478988a8d8dbaf"
+  },
+  {
+    "module": "src.channelHandler.oppoLogin.jsbridge",
+    "marshal_sha256": "4a3fdf1633d56788d0d7b24a480966b55b53ccb01cd92f8043fee5684410291a",
+    "source_sha256": "bbd10887bbee13676575a3d26266a8780859068994b351fe1a1a13e439876fea",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
   },
   {
     "module": "src.channelHandler.oppoLogin.jsbridge",
@@ -1483,6 +1567,12 @@
   },
   {
     "module": "src.channelHandler.oppoLogin.oppoChannel_windows",
+    "marshal_sha256": "05eac6aa09df6737f5042cf291a58be58a58e8a69bba7a4473aa325df504611b",
+    "source_sha256": "3edf496f0c6e0430ced79e486bea037b1690fc4a17b9e44e68028fe09a886e74",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
+  },
+  {
+    "module": "src.channelHandler.oppoLogin.oppoChannel_windows",
     "marshal_sha256": "3a6d1cbbad1312851444a06a3865b8fea28937cbda0392e2d68a8991cb754be7",
     "source_sha256": "6232f98994f031e3b7bcb27991ae9790f54ebf2a846d0a58de64548275a51b8e",
     "commit_sha": "0cee1f6b5c03b93d999a94bfc6e4baf745456d1b"
@@ -1576,6 +1666,12 @@
     "marshal_sha256": "1fbc7ba512a8af76e0880c2f8546dc92b5dccc5c50085504cc68b8beab5ccccd",
     "source_sha256": "e81a3b6e30b8b51be079bebef6410d6b64449294f5a6c5758d93645009c367d2",
     "commit_sha": "bd5ddfe5044f048a4f9cf6880a478988a8d8dbaf"
+  },
+  {
+    "module": "src.channelHandler.qihooChannelHandler",
+    "marshal_sha256": "4d1dd1074bb7965d4246a69c13966b13df91bde6a44b4c56d24af18dbac4d2c3",
+    "source_sha256": "1c63397649a6478e516ac998024380660d05eb833e708234f4e0354171ecc8cd",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
   },
   {
     "module": "src.channelHandler.qihooChannelHandler",
@@ -1717,6 +1813,12 @@
   },
   {
     "module": "src.channelHandler.qqChannelHandler",
+    "marshal_sha256": "3b60bb9cd006f3536a9b2f4ec75cb335c60b082834d8d07ae511ac7db9459c7d",
+    "source_sha256": "481d6bd889f466729be530fd8f9c1a5a5894d87f277d4114a5bd2eefecfd36b1",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
+  },
+  {
+    "module": "src.channelHandler.qqChannelHandler",
     "marshal_sha256": "cc486e1948a4ff42d3a5c5e3c1e9222458bef8335aac798335ae3f60c718ddae",
     "source_sha256": "8ec1f1f5cd49e4538549e8098cab15a0965726420dd3fdf2e4920fcb2c7a88b0",
     "commit_sha": "8c980e1079cdd654d5c009f2385062dca945a67b"
@@ -1771,6 +1873,12 @@
   },
   {
     "module": "src.channelHandler.qqLogin.qqChannel_windows",
+    "marshal_sha256": "964eb9ae05b47607628789fbf33bd58d55fecc8b5ff7bc359f9bdb4cad624e8e",
+    "source_sha256": "19e8d244de25c9d5ff2109435c5c99282079b4a767d3af3f6447f398b17ae88e",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
+  },
+  {
+    "module": "src.channelHandler.qqLogin.qqChannel_windows",
     "marshal_sha256": "43f27d724e0cc9fdbe49d8b2ef386ce09931d176c6ef3a783a4bf2171137a186",
     "source_sha256": "290e2ad438cf294ceaf3b6a20116b477d46b86bc8fa213f0f29df10a191a7172",
     "commit_sha": "0245fed1f5c80248fb5cac4b706aa611d79c7b8f"
@@ -1786,6 +1894,12 @@
     "marshal_sha256": "6f911885e5a4bdcec9cb0a61742e12ea975158185997bccdaaeef21f60a7ece2",
     "source_sha256": "6a1c529ca929bf5f21c778852183163d190fb85519f87a8ac0888d72674522ad",
     "commit_sha": "a112c45de520e9e5511c5a58f6faac11f19a9ce0"
+  },
+  {
+    "module": "src.channelHandler.ucChannelHandler",
+    "marshal_sha256": "fec5d40c9a9b23e04e366323106a91c59078f8ceb23107c85353a2350c75ae70",
+    "source_sha256": "7bf541f315910506f33dafca684cae826bd1e88365b9c2fc3c814c9b4a19a9ba",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
   },
   {
     "module": "src.channelHandler.ucChannelHandler",
@@ -2125,6 +2239,12 @@
   },
   {
     "module": "src.channelHandler.wechatChannelHandler",
+    "marshal_sha256": "5263ef07c7fc67a42b7df54243b56e22a1db6d723da925740bc40f97aec9905b",
+    "source_sha256": "7d61597c3b40c57b607213e92043a56c48df6fc8be068401c4e390de6b6f6155",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
+  },
+  {
+    "module": "src.channelHandler.wechatChannelHandler",
     "marshal_sha256": "7cc1f39ee946dffd4849aa140e210390a08422cdcf32962c1311ec590ce629ee",
     "source_sha256": "992a12f7b48742508bd0308d29b1f77c599529a536709a8ea886d3da6946f340",
     "commit_sha": "bd5ddfe5044f048a4f9cf6880a478988a8d8dbaf"
@@ -2208,6 +2328,12 @@
     "commit_sha": "0245fed1f5c80248fb5cac4b706aa611d79c7b8f"
   },
   {
+    "module": "src.channel_cache",
+    "marshal_sha256": "7c80db5d6bd31d45fd6e553d9aa655b118749acffdac27d43990bd72c56ed121",
+    "source_sha256": "7c3299de0ede7899aa3b456fe1a67e752073bac5e17fdb17401a9de33b852330",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
+  },
+  {
     "module": "src.channel_relogin",
     "marshal_sha256": "069aaa1ac55cbe2d3c8f6c84d30eb858aa9818620eb9454f323048b980ddc099",
     "source_sha256": "4931419405f46dde1a0ca51908023724b189c32764159f7d96c2d2ecbaac140c",
@@ -2218,6 +2344,12 @@
     "marshal_sha256": "7abe9ce0525008d48f42ab20ba5c1e10ebf8097b0ba77c5f75c620f8e2fa9bfe",
     "source_sha256": "6659b571c7fb73bece79aa097d4d81359eb61202bce1edc2c827bbc959fe4a06",
     "commit_sha": "0245fed1f5c80248fb5cac4b706aa611d79c7b8f"
+  },
+  {
+    "module": "src.channel_relogin",
+    "marshal_sha256": "82fdf830a2dfb423c0befc96c2059bcc742c3c464eb490a4df826542faf7acea",
+    "source_sha256": "a8d060508e1671196ef36a1896a640341e9fcdc2d73cf8f8fc75b6cbd48e78c5",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
   },
   {
     "module": "src.channelmgr",
@@ -2380,6 +2512,12 @@
     "marshal_sha256": "e17f3c40f64d6eb1b06c0966e5e82515369c8cd2ed432d676e405a338d804dd1",
     "source_sha256": "c2c615c4cd3767d233ea5828ed8d4efd28e960bb6c0819d73fd05e9eee08ef09",
     "commit_sha": "f6e5a8d4418fedee69dda3c000bd00f446fc6949"
+  },
+  {
+    "module": "src.channelmgr",
+    "marshal_sha256": "f1ba85f5947acb8461364811218e82071be2638b318901abb6789e46998efeca",
+    "source_sha256": "ca1ead5fccae976cf9a4e9f5065984b2e1c07cf52c429c835ba771184ccd15d3",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
   },
   {
     "module": "src.channelmgr",
@@ -2551,6 +2689,12 @@
   },
   {
     "module": "src.cloudRes",
+    "marshal_sha256": "7d951115555abead3440f875d9542eec9f22a7a6b7f8271574b9666a1db96d98",
+    "source_sha256": "8f20d8dfe7509c9c400ba77c90442118b6b48b230e184cfd801692e0ed31da04",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
+  },
+  {
+    "module": "src.cloudRes",
     "marshal_sha256": "cab4f984daf83ceb393de98c713789f3a0a978f5e35f3855b78537072b349557",
     "source_sha256": "8fac5feab8228e02dcb27a35767539ffee79dd7a1190c4a99d9c2cbb466336aa",
     "commit_sha": "9bec29babb559efb5ad25b51b124f67b3f949a0c"
@@ -2632,6 +2776,12 @@
     "marshal_sha256": "bc2d8df650b183fc74ec21b05af2aa91b3384b59a5e29ed80efab065954399e1",
     "source_sha256": "29a77ec5172b3b4d2a8892debb3a4da157a9712f23c233f198f7e81f99765233",
     "commit_sha": "ea5ae36bfa85def4d7475074587ee03b7e905dc9"
+  },
+  {
+    "module": "src.cloudSync",
+    "marshal_sha256": "0b394fc57455afdf0548262ae3c0eb47fedae5079dfbad70ebaca1c5da16677a",
+    "source_sha256": "37aae797c410d9bebf3b1a016b0614b7b7900d0751db1557fccc05428d0f8b84",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
   },
   {
     "module": "src.cloudSync",
@@ -2767,6 +2917,12 @@
   },
   {
     "module": "src.const",
+    "marshal_sha256": "788d8f82dd4c2c1f2b19c226a24a957d03b5af14158bddd326abd7c487ec7e8e",
+    "source_sha256": "ad15f51e6a27c38de33066b5d965bd53164486243135dd0984ae30d6a8aacf99",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
+  },
+  {
+    "module": "src.const",
     "marshal_sha256": "b9d24ede8e455852a61dd7e1f235313111496a14a09a1ee0c8cc6c300d445294",
     "source_sha256": "c63312f4eb6478a7efb180ec57783d2446d799d601c55a5e88747e50a411d9a9",
     "commit_sha": "37022f7509145455e9195b400f01173f8362ef15"
@@ -2875,6 +3031,12 @@
   },
   {
     "module": "src.download_binary",
+    "marshal_sha256": "55af6a1893614c0fd3eab8d43d9ef4dba324d12399d20c192fa4a541092f3b03",
+    "source_sha256": "a8b99e76335ca7fee76ac53891aeaa38b7df59e11253c8002ede7350bd540479",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
+  },
+  {
+    "module": "src.download_binary",
     "marshal_sha256": "9d71d8203e64f42588323cec043c16e46ef29da5e5081233896e119adf5fa86a",
     "source_sha256": "be687ccfe62c32aa620663cfd9fd03e1ba6c4c8d30de34db15ef8db458b9b2b9",
     "commit_sha": "89206eb96f864dc60556d3c9d1798aa2d114320b"
@@ -2940,10 +3102,22 @@
     "commit_sha": "02ace04c0809837a32de5a142f15bade1ca8849f"
   },
   {
+    "module": "src.envmgr",
+    "marshal_sha256": "f551c3577a711544b0f0d671384fa00b09d86c83911fa22d3b054d3ce8a9c45c",
+    "source_sha256": "c902c3b0bd7f3044a9fbff48a7b16f2ff165d1de7671ecb9b731f2b30d8b6466",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
+  },
+  {
     "module": "src.fever_assets",
     "marshal_sha256": "478a191735fbc8b8563c0556004f5c02d00231a82166180a196a8d9e396fd681",
     "source_sha256": "0485cecdbeee25e62d243022863c6586523566f561ec0ca2b779294c8db490ab",
     "commit_sha": "0245fed1f5c80248fb5cac4b706aa611d79c7b8f"
+  },
+  {
+    "module": "src.fever_bridge",
+    "marshal_sha256": "6e658a29ea4dbb68c5f21ba732b66a82ce1a8720b6fb2b52f7856ab0cc7d97cb",
+    "source_sha256": "092ab13a8d79e1c880690d730f382089e55daeb483e412da1b1e39aa2c0e1b8c",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
   },
   {
     "module": "src.fever_bridge",
@@ -2989,6 +3163,12 @@
   },
   {
     "module": "src.fever_ipc",
+    "marshal_sha256": "1ce801a0008f1c09d33ce70ad5e2dcc76c17d42d55e83114fc23c2c738d26e37",
+    "source_sha256": "79cbb8a7598015b8846c70e4141c06bea46f9ead6d11642193766458ae0a0893",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
+  },
+  {
+    "module": "src.fever_ipc",
     "marshal_sha256": "d951c74ac207c3b78f104fe90e6e2965bce9ead7074d7c1842397913fcbdb2c8",
     "source_sha256": "956b7cadaa43f7cab1c701c83bd403da16decaf43ebc9b90b2293adbe5635454",
     "commit_sha": "0245fed1f5c80248fb5cac4b706aa611d79c7b8f"
@@ -3022,6 +3202,12 @@
     "marshal_sha256": "15e9b7e6137d834f8533312c66e4393ca8c10db782e0d628575a4e4060f4ab35",
     "source_sha256": "72fd76f42562daa0ca85c3d33ffc2b09f7128e0c5cced3e617cede9c11391d38",
     "commit_sha": "0245fed1f5c80248fb5cac4b706aa611d79c7b8f"
+  },
+  {
+    "module": "src.game_import",
+    "marshal_sha256": "541194237e907421e5bb4d4d0752869dc163d927fb81ec3ca67b8fc4f5cfaaee",
+    "source_sha256": "12b4d7469113bc38df159bd076152e38e5bdc650ef73a69a8b52e9126e618bd7",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
   },
   {
     "module": "src.game_import",
@@ -3064,6 +3250,12 @@
     "marshal_sha256": "2142fce02968c00b8af6e405714acd77af625a2735f3292a99c1b5ffe789555c",
     "source_sha256": "79b8b5cd03fa1f750de12d36e07384bb9aef27f9f77441ecf1091bdeb512ac2f",
     "commit_sha": "0245fed1f5c80248fb5cac4b706aa611d79c7b8f"
+  },
+  {
+    "module": "src.gamecatalog",
+    "marshal_sha256": "c50a81aaa1ec8f61e0c88fbec7e4716b2e0d259fa62b8bed26d656c804a20989",
+    "source_sha256": "9710cb324171d52ec2449c654b503e8fd426fcbc480f9f3e044961e9ac80fefa",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
   },
   {
     "module": "src.gamecatalog",
@@ -3229,6 +3421,12 @@
   },
   {
     "module": "src.gamemgr",
+    "marshal_sha256": "044ae770a08190acbc025f693010e66dc822609fd780d82c99fe5ba3ca2d3849",
+    "source_sha256": "b4cd94529688d524ce14c341bdc8ebf53e5d8ebdcc04e97d69a6e53879d5679b",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
+  },
+  {
+    "module": "src.gamemgr",
     "marshal_sha256": "f78423a76c2bb762678ae1ff41d1bb03c5b71d72ad9b8d080b9c3b22bb77720d",
     "source_sha256": "b67701511a2b57e85a994ee99fe4d842411c4f95f7279adb8371260b6e82c61f",
     "commit_sha": "dc333b1d9fa0b710ddecb2a3bf23472d75039129"
@@ -3322,6 +3520,12 @@
     "marshal_sha256": "f4b550b02f38786f38d6e8dce899bf1e3b6d1540dd39b416cbe8961ba76ad3a9",
     "source_sha256": "38a479f4e5158d719a31f656c594a51c1867516ec502b3665417ef7f9d4c7a7d",
     "commit_sha": "853b855ffc1c233a8fcb293aedfd371000498a27"
+  },
+  {
+    "module": "src.hotfixmgr",
+    "marshal_sha256": "941fb27734019e7bddbb1126ec81360660eba1533a65b8347d54d493f80293e4",
+    "source_sha256": "48bfc80d3a58b15da939fe8c0d3e14420975af1daba7fb4e334b3d6344a0e1de",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
   },
   {
     "module": "src.hotfixmgr",
@@ -3526,6 +3730,12 @@
     "marshal_sha256": "4cd18c0bf7ca913120c1a6328c5ac6520fc145ae90954ab290fb587f4c68ef38",
     "source_sha256": "c2e84ddb8676b6b0f027cf1849b5ca0e5ca8126217303f67171709adb4331bf4",
     "commit_sha": "a5360e654ef2ff3319e67b700ee00f0b4eedbb3b"
+  },
+  {
+    "module": "src.local_handler",
+    "marshal_sha256": "311237092109d72dfdd7942a1852622c2cad7cb743b41664d5b9eab9bc3a8af5",
+    "source_sha256": "cf6512af8c01753c626f4702f91128a83c818e49df020ec4e54fbd1c12d09131",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
   },
   {
     "module": "src.local_handler",
@@ -3919,6 +4129,12 @@
   },
   {
     "module": "src.main",
+    "marshal_sha256": "8cdaf15a1c2d1d73ceb5e4c04b85b6e7afe9f1109d624ad44923373dc07f9a45",
+    "source_sha256": "e8989dd9cfff6d96e7d843e48e96493a9aca3128b2a7e878f5aa7c3250c2e8b3",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
+  },
+  {
+    "module": "src.main",
     "marshal_sha256": "38fa6a88b4fbc8906d683656e471258546882ec643047cfdea07fb698096e3bc",
     "source_sha256": "e9adbec7dcda3ee08cdab081ffdd113b63dcce52943fb5591ccc7cbe807074ed",
     "commit_sha": "389d23a7763fe9e5985cb77a3114b8c4dcb670e1"
@@ -4042,6 +4258,12 @@
     "marshal_sha256": "47d86b73fe03358cc8e2431c461902bbb2b0193d75dfe78c4c2873a1eaa2c3cb",
     "source_sha256": "6f0a7f900ee3ad65dedaec6cf385eba8d74d92cb7b4ce5b4a14bec6d5d6404f0",
     "commit_sha": "3f7f2ea05cc678ee18674504410b350387eeb975"
+  },
+  {
+    "module": "src.mitm_addon",
+    "marshal_sha256": "7fdb398af1a392ef1596645219ec91a1aa98bb5dbd0b1d6574a10bd0e8be16ba",
+    "source_sha256": "7968fec4224d4345725c89fd64fbaea0d9c14a7d20094910f048214440b0b8f8",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
   },
   {
     "module": "src.mitm_addon",
@@ -4297,6 +4519,12 @@
   },
   {
     "module": "src.mpay_db_sync",
+    "marshal_sha256": "08f0f6ce234f8f02112a6c2191c34360a6768ffbe652f1c757ed02eaa963fd9b",
+    "source_sha256": "8879904b1824502a4bfdcf42edd1cbf3ede8d3edf3a85085d8195f14610e4972",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
+  },
+  {
+    "module": "src.mpay_db_sync",
     "marshal_sha256": "bb29b691f22f7d3aa4adf9a34bbf10c1f257c8d35052d0f9a6adc4dab2749542",
     "source_sha256": "f167a45414da52bbfd57c957de81401999c65e8dd2d4c2a3f8dadd4b738fb38b",
     "commit_sha": "0cee1f6b5c03b93d999a94bfc6e4baf745456d1b"
@@ -4318,6 +4546,12 @@
     "marshal_sha256": "bcdebf5d873cd18d84ec3b139eeeedeb04ce86ad6c4b1ff9209837d82bb369a5",
     "source_sha256": "4aa591379f51505294e295beeac036915059a20a952468bed5fe92091926cd48",
     "commit_sha": "0245fed1f5c80248fb5cac4b706aa611d79c7b8f"
+  },
+  {
+    "module": "src.mpay_wasm",
+    "marshal_sha256": "fcbca4cf7561369024f848f2370d1f23c65370f60f9ddd04dfd47ce37a8e981a",
+    "source_sha256": "7d3076b8be6b9ec49fe36fd6b311af173094b71e9e10bf2507b3cdd3f1988e5c",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
   },
   {
     "module": "src.mpay_wasm",
@@ -4378,6 +4612,18 @@
     "marshal_sha256": "0da3c4433e1d4b11c677af998c9846f5bf77d141f56ca65db3fe1cfc3cf3e8da",
     "source_sha256": "77c20ab34a4d0a5769ab88dfe3d0b26473b91bf7be2ed6533fe068e0dd502402",
     "commit_sha": "e9845f00a9389221aab492eb13fd7aab99c215a4"
+  },
+  {
+    "module": "src.nativebridge",
+    "marshal_sha256": "b6f3b58cbfdf43a3fe1adfeed2df1ec5395cacf5715cd99bdadb7a72c080ab66",
+    "source_sha256": "a6760926e11a68215dd5afba2445c6005f811fbc106c9543ddfad4845953a04a",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
+  },
+  {
+    "module": "src.prefetch_context",
+    "marshal_sha256": "4e3096769f7c8783d82118f15c53ea49ed87e7c3cdcf9cb5e717768a1db2f100",
+    "source_sha256": "7515baeccea5db65c1aa49ff30de9cf3ab126f504a47d100290b962620a463cc",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
   },
   {
     "module": "src.prefetch_context",
@@ -4525,6 +4771,12 @@
   },
   {
     "module": "src.run_once",
+    "marshal_sha256": "99884e66d63a3715d853b435a0fbcac53fca01fcfa1686a63c816cf073209c21",
+    "source_sha256": "3936c2e4d3fd94d764a757e3fb202a146a699281ce01d362e0f5c58c92fe110c",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
+  },
+  {
+    "module": "src.run_once",
     "marshal_sha256": "d7002af66724aac334edc1e7f9e49aeae2fe1bbba8b057afdd4ec8ee036f4d8c",
     "source_sha256": "470c950a2541f12dc5ab2b98ec95503d3ac06cc083e2f4243893992158f78aa7",
     "commit_sha": "8c980e1079cdd654d5c009f2385062dca945a67b"
@@ -4644,6 +4896,12 @@
     "commit_sha": "e6857799dfd90ee1d211b7ebbfec26b1ab352e07"
   },
   {
+    "module": "src.sauth_feedback",
+    "marshal_sha256": "93126dd051df07ba1500a0474a2cd9e2704852d88485a5e187c00bb97e105ed4",
+    "source_sha256": "6810c43ca658a0a7f88ebca8d8e871eb3e0b4aaad36896df5f946ac342143d38",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
+  },
+  {
     "module": "src.secure_write",
     "marshal_sha256": "712120acebf152f47b775399926dea3d0a7f7afc6402b2e846c7d6889acdd611",
     "source_sha256": "23382f41d35ae989f407a05f796ced187dd4814f2ca95b74a29e58091d399d46",
@@ -4666,6 +4924,12 @@
     "marshal_sha256": "c0fe75f718bdfa3e0ae0f1e061a5b4ac3f1f23ed52f1e2464c3670eada70bf0c",
     "source_sha256": "774180ab4ea2ede794050ae21d6da00b3d33c8695fb9d9100b400052aa478294",
     "commit_sha": "ea5ae36bfa85def4d7475074587ee03b7e905dc9"
+  },
+  {
+    "module": "src.secure_write",
+    "marshal_sha256": "0b94c48c8e4322f96ed4a36dce414454dbfb4d78c56050deafa793904e2fc6f7",
+    "source_sha256": "8e7f85b0d4ad5022af6176306264ecf62020d883fd2e9b888623bfcbc55afca2",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
   },
   {
     "module": "src.secure_write",
@@ -4812,6 +5076,12 @@
     "commit_sha": "f6e5a8d4418fedee69dda3c000bd00f446fc6949"
   },
   {
+    "module": "src.update_version",
+    "marshal_sha256": "013775d4a1467e42fb70ada1ad271b6f4faf7885b87e2140f1b3cfe2c7877e3e",
+    "source_sha256": "0194d668a41aa041c016c099e6cb672b0d8a5283c1e6ed14840ac743a8f94587",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
+  },
+  {
     "module": "src.updater_dialog",
     "marshal_sha256": "327d535377bfb6fe8993959c0cb2d25fef0fb50def9384d4f0b3f6e0a2b74f9f",
     "source_sha256": "ce8cfe95654952111f40ad86d3c49239c3078d7dc4964c79964ac368f2dee881",
@@ -4900,6 +5170,12 @@
     "marshal_sha256": "11f7de02bf6c2bc6ee30e20abce1bba5e6504b9714225fdc5ef46c3405ef4167",
     "source_sha256": "fcbc5c48ef8075217d7c675f5461e037dfa39ef57a9ca86136aa59f867bc7097",
     "commit_sha": "0cee1f6b5c03b93d999a94bfc6e4baf745456d1b"
+  },
+  {
+    "module": "src.webview2_com_interfaces",
+    "marshal_sha256": "15311c84f8dbf2925e84e7605af9b68b6209a7a8a359ac3eba1d462a9bd55fff",
+    "source_sha256": "82092008eafa70a26d5400584b738d508b5ec0a8040e17f9d38a7fe25ec81999",
+    "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
   },
   {
     "module": "src.webview2_com_interfaces",
