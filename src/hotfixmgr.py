@@ -55,18 +55,10 @@ class _HotfixOverlayFinder(importlib.abc.MetaPathFinder):
 # ------------------------------------------------------------------
 
 def probe_cache_write_once() -> bool:
-    """探测 genv.set(cached=True) 是否真的写入成功。
-
-    由于 genv.set 在写入失败时只打印错误并吞掉异常，我们用 get_from_file 直接读文件校验。
-    若探测失败，则必须跳过所有 hotfix 相关逻辑，以避免"写入失败导致状态无法落盘 -> 无限重启"。
-
-    注意：此探测只应在"决定是否进入 hotfix 逻辑前"执行一次。
-    """
-    try:
-        genv.set("hotfix_probed", True, True, require_saved=True)
-        return bool(genv.get_from_file("hotfix_probed", False))
-    except Exception:
+    """热更新前先确认设置确实能保存，避免重复重启。"""
+    if genv.set("hotfix_probed", True, True, require_saved=True) is False:
         return False
+    return bool(genv.get_from_file("hotfix_probed", False))
 
 
 def _make_id(item: dict) -> str:
@@ -84,7 +76,7 @@ def _get_records() -> dict:
 def _set_records(records: dict, *, require_saved=False):
     if not isinstance(records, dict):
         records = {}
-    genv.set("hotfix_records", records, True, require_saved=require_saved)
+    return genv.set("hotfix_records", records, True, require_saved=require_saved)
 
 
 def _record_update(hotfix_id: str, patch: dict, *, require_saved=False):
@@ -94,7 +86,7 @@ def _record_update(hotfix_id: str, patch: dict, *, require_saved=False):
         rec = {}
     rec = dict(rec, **(patch or {}))
     records[hotfix_id] = rec
-    _set_records(records, require_saved=require_saved)
+    return _set_records(records, require_saved=require_saved)
 
 
 def _file_sha256(path):
@@ -123,15 +115,17 @@ def _save_installed_record(hotfix_id, record, *, staged=False):
             # Commit the receipt, crash-validation list, and deliberate skip together.
             records = dict(_get_records())
             records[hotfix_id] = record
-            genv.update_cached({
+            saved = genv.update_cached({
                 "hotfix_records": records,
                 "hotfix_skipped": [hid for hid in _get_skipped_ids() if hid != hotfix_id],
                 "hotfix_pending_validate": list(dict.fromkeys(_get_pending_ids() + [hotfix_id])),
             })
         else:
-            _record_update(hotfix_id, record, require_saved=True)
-    except Exception as error:
+            saved = _record_update(hotfix_id, record, require_saved=True)
+    except OSError as error:
         return False, f"保存热更新状态失败: {error}"
+    if saved is False:
+        return False, "保存热更新状态失败"
     return True, ''
 
 
@@ -690,7 +684,6 @@ def _rollback_one(hotfix_id: str) -> Tuple[bool, str]:
         try:
             if target_path and os.path.exists(target_path):
                 os.remove(target_path)
-            _record_update(hotfix_id, {"status": "rolled_back", "rolled_back_at": int(time.time())})
             return True, "已禁用外置热更新"
         except Exception as e:
             return False, f"禁用外置热更新失败: {e}"
@@ -705,7 +698,6 @@ def _rollback_one(hotfix_id: str) -> Tuple[bool, str]:
         if str(target_path).endswith(".py"):
             _delete_pyc_for_source(target_path)
             _compile_source(target_path)
-        _record_update(hotfix_id, {"status": "rolled_back", "rolled_back_at": int(time.time())})
         return True, "已回滚"
     except Exception as e:
         return False, f"回滚失败: {e}"
@@ -730,7 +722,8 @@ def pre_start_check_and_rollback_if_needed():
                and not _installed_file_matches(records[hid])]
     if changed:
         for hid in changed:
-            _record_update(hid, {'status': 'needs_reapply'}, require_saved=True)
+            if _record_update(hid, {'status': 'needs_reapply'}, require_saved=True) is False:
+                return
         pending_ids = [hid for hid in pending_ids if hid not in changed]
         _set_pending_ids(pending_ids)
     if not pending_ids:
@@ -738,13 +731,22 @@ def pre_start_check_and_rollback_if_needed():
 
     # 若上次运行崩溃，则回滚所有待验证 hotfix，并标记为永久跳过
     if prev_state == "crash":
-        for hid in list(pending_ids):
+        records = dict(_get_records())
+        for hid in pending_ids:
             ok, msg = _rollback_one(hid)
             print(f"【热更新】检测到上次热更新后崩溃，回滚 {hid}: {msg}")
-            _record_update(hid, {"status": "skipped", "skip_reason": "rollback_after_crash"})
-        _add_skipped(pending_ids)
-        _set_pending_ids([])
-        # 回滚完毕后，重启。
+            record = records.get(hid)
+            record = dict(record) if isinstance(record, dict) else {}
+            record.update(status="skipped", skip_reason="rollback_after_crash")
+            if ok:
+                record["rolled_back_at"] = int(time.time())
+            records[hid] = record
+        if genv.update_cached({
+            "hotfix_records": records,
+            "hotfix_skipped": sorted(set(_get_skipped_ids()) | set(pending_ids)),
+            "hotfix_pending_validate": [],
+        }) is False:
+            return
         restart_self("已回滚所有待验证热更新")
         return
 
@@ -935,19 +937,25 @@ def apply_pending_hotfixes(cloudres, ids):
             return {"success": False, "error": f"{available[hid]['target_module']} 下载或校验失败，请重试"}
 
     # Publish a single batch only after all selected files are verified.
+    existing_records = _get_records()
     records = {
-        hid: record for hid, record in _get_records().items()
+        hid: record for hid, record in existing_records.items()
         if not (hid.startswith(f"{version}|") and isinstance(record, dict)
                 and record.get("status") == "pending_restart")
     }
     for hid in ids:
         item = available[hid]
-        records[hid] = {
+        previous = existing_records.get(hid)
+        record = {
             "status": "pending_restart",
             "target_module": item["target_module"],
             "target_commit": item["target_commit"],
         }
-    _set_records(records, require_saved=True)
+        if isinstance(previous, dict) and previous.get("skip_reason") == "user_exit_during_countdown":
+            record["skip_reason"] = previous["skip_reason"]
+        records[hid] = record
+    if _set_records(records, require_saved=True) is False:
+        return {"success": False, "error": "保存热更新状态失败，请检查配置目录写入权限"}
     return {"success": True}
 
 
