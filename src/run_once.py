@@ -3,18 +3,6 @@ import os
 from envmgr import genv
 from logutil import setup_logger, user_notice
 
-def _show_msgbox(title: str, text: str, *, is_error: bool = False):
-    """弹窗提示（Qt 尚未初始化，用 Win32 MessageBox）"""
-    import sys
-    if sys.platform == "win32":
-        import ctypes
-        style = 0x10 if is_error else 0x40  # MB_ICONERROR / MB_ICONINFORMATION
-        ctypes.windll.user32.MessageBoxW(0, text, title, style)
-    else:
-        print(f"[{title}] {text}")
-
-
-
 
 def _is_compat_port_available() -> bool:
     """检查兼容模式所需的 443 端口是否可用。"""
@@ -139,19 +127,24 @@ def migrate_channel_records():
     target = genv.get("FP_CHANNEL_RECORD")
     legacy = os.path.join(genv.get("FP_WORKDIR"), "channels.json")
     source_path = target if os.path.exists(target) else legacy
-    if os.path.exists(source_path):
+    try:
         try:
             with open(source_path, "r", encoding="utf-8") as file:
                 records = json.load(file)
             if not isinstance(records, list):
-                raise ValueError('账号文件顶层必须是JSON数组')
-        except (OSError, ValueError, UnicodeDecodeError) as error:
-            genv.set('CHANNEL_RECORDS_LOAD_FAILED', True)
-            setup_logger().error('file={} stage=records.migrate.read 读取失败；保留原文件，不创建空替代文件\n{}',
+                raise ValueError("账号文件顶层必须是 JSON 数组")
+        except FileNotFoundError:
+            records = []
+        except ValueError as error:
+            os.unlink(source_path)
+            setup_logger().error("file={} stage=records.migrate.read 账号文件格式错误，已删除并按空账号列表继续\n{}",
                                  os.path.basename(source_path), exception_summary(error))
-            return
-    else:
-        records = []
+            records = []
+    except OSError as error:
+        genv.set('CHANNEL_RECORDS_LOAD_FAILED', True)
+        setup_logger().error('file={} stage=records.migrate.read 读取失败；保留原文件，不创建空替代文件\n{}',
+                             os.path.basename(source_path), exception_summary(error))
+        return
 
     renamed = {}
     migrated = []
@@ -194,19 +187,6 @@ def migrate_channel_records():
 def run_once():
     """一次性任务，通过 genv 键控制只执行一次"""
     logger = setup_logger()
-
-    # A failed probe does not distinguish a corrupt file from permission, disk,
-    # or replace errors. Never delete settings just because the probe failed.
-    if not genv.get("config_fixed_0403", False):
-        import hotfixmgr
-        if not hotfixmgr.probe_cache_write_once():
-            logger.warning("config.json 写入不可用；保留原配置，不自动删除或重置")
-            _show_msgbox(
-                "设置暂时无法保存",
-                "原配置和账号记录均已保留。请检查配置文件或目录权限。\n"
-                "如配置损坏，请退出工具后保留该文件，再用正常备份恢复。",
-                is_error=True,
-            )
 
     # 代理模式引导（多游戏有账号时）
     try:

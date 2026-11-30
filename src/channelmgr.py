@@ -31,6 +31,22 @@ from channel_cache import packet_auth, packet_identity, credential_expires_at, e
 from ssl_utils import should_verify_ssl
 
 
+def _load_channel_records(path, logger, stage):
+    try:
+        with open(path, "r", encoding="utf-8") as file:
+            records = json.load(file)
+        if not isinstance(records, list):
+            raise ValueError("账号文件顶层必须是 JSON 数组")
+        return records
+    except FileNotFoundError:
+        return []
+    except ValueError as error:
+        os.unlink(path)
+        logger.error("file={} stage={} 账号文件格式错误，已删除并按空账号列表继续\n{}",
+                     os.path.basename(path), stage, exception_summary(error))
+        return []
+
+
 def legacy_record_source(data: dict) -> str:
     """按旧版实际落盘字段区分手动账号与扫码记录，不按渠道名猜测。"""
     if not isinstance(data, dict):
@@ -520,11 +536,8 @@ class ChannelManager:
             return  # A failed migration must not create an empty replacement file.
         if os.path.exists(path):
             try:
-                with open(path, "r", encoding='utf-8') as file:
-                    data = json.load(file)
-                if not isinstance(data, list):
-                    raise ValueError('账号文件顶层必须是JSON数组')
-            except (OSError, ValueError, UnicodeDecodeError) as error:
+                data = _load_channel_records(path, self.logger, "records.load")
+            except OSError as error:
                 genv.set('CHANNEL_RECORDS_LOAD_FAILED', True)
                 self.logger.error('file={} stage=records.load 读取失败；保留原文件，禁止覆盖\n{}',
                                   os.path.basename(path), exception_summary(error))
