@@ -2569,6 +2569,12 @@
   },
   {
     "module": "src.channelmgr",
+    "marshal_sha256": "4ba34f87569ebfc4f7741a7fe1e43cdcfdfc108528b07cdc21d3a4c8d66fef10",
+    "source_sha256": "fd49856fb6dd0262438692679548ceaf8378d6e42dc5bb188d45602f12c96bbc",
+    "commit_sha": "4358a1fac0c031332061cc4791dca109a093c082"
+  },
+  {
+    "module": "src.channelmgr",
     "marshal_sha256": "989287bde131adda6213cb5230f8314e3593b0cbb192dff2052caf5d57f254ac",
     "source_sha256": "fedd1fd39f389ff15d07431472f73c428af6fc9e369b11a3b7eb4ea6b27a234e",
     "commit_sha": "4a51058d33e3bc7e2ce05dee356cd2c888aa2c19"
@@ -4762,6 +4768,12 @@
     "marshal_sha256": "8edf30f5ba107313cb27a750c7a4682d8cabb2eb6b1b3bd5f19b47c21bfb72b6",
     "source_sha256": "1f68083fbd0134ddad6e133ae2ec74c872d5b523ca9394733223dc2275d15aa0",
     "commit_sha": "a90046a9268b9fd0adeefdf6546c4441802dabc8"
+  },
+  {
+    "module": "src.run_once",
+    "marshal_sha256": "286f4e202d701c6792d4b77992df2eaa672b0074fc6599655a365d8cdefb2f39",
+    "source_sha256": "2391e41abd7f24726ae1b37ac4a2e87f7564a9a96ab4635fe6fa9fd30fa1b255",
+    "commit_sha": "4358a1fac0c031332061cc4791dca109a093c082"
   },
   {
     "module": "src.run_once",
