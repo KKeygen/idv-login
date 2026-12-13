@@ -3193,6 +3193,12 @@
   },
   {
     "module": "src.fever_uimgr",
+    "marshal_sha256": "5a6a363ee423908568a8aa0f6c30b90fde79aa5073a343b45dde5c09b2c047f0",
+    "source_sha256": "17ed38b04dd01dab9429e9a0c382eb2492bc5b2bcaaf89ac593e4a2278374540",
+    "commit_sha": "7ad5a7649b67d568a05556e3b291ffa6b6857380"
+  },
+  {
+    "module": "src.fever_uimgr",
     "marshal_sha256": "c7a3851a81eceb12ce42e053b0221ca64bbe6bd2355b6ef9d1373534198d4830",
     "source_sha256": "9a21f01b893409039f131ac48bc8773ec370ab603f5bc6e4c10efa923bc836d5",
     "commit_sha": "01f0c9313438fe6b603813addc8f67a87e726ac7"
@@ -3955,6 +3961,12 @@
   },
   {
     "module": "src.main",
+    "marshal_sha256": "7725bddaa11ef6b01d2b2ef5ca2da65cc5ccb0e25191ccd260eb8f0ea255cce2",
+    "source_sha256": "56d1fb3c6ebaeff08bafb2fd0e857d70250ea7cf9773bff6e562e792002c73d5",
+    "commit_sha": "cf6e9a1e6cc708fff984444c49fd4d13884262c4"
+  },
+  {
+    "module": "src.main",
     "marshal_sha256": "47702dc2248fd668926a0d3e6c858a260d76dad13dae5440c9e7e63c75772a2b",
     "source_sha256": "6097bc754da1be91f0d760af49ff58f1ea9b723e8da9c1bc254325e1d58460e9",
     "commit_sha": "46e7f21a4a977dde399d80f887b0914e27aa7ad7"
@@ -4072,6 +4084,12 @@
     "marshal_sha256": "0dfe029511f6a3fea485bdb7562b26eaf26982e2b233a274243ba94eb3d8e277",
     "source_sha256": "b3f269e5b784392fb6a2581da0ad0589f60219c6334d2286530acc689733a636",
     "commit_sha": "4bc17e0f34cc1e4dd7b976f9c6afbde03ac3a3d1"
+  },
+  {
+    "module": "src.main",
+    "marshal_sha256": "63064f02a1d606054735098b73e119f66114e33e6879fe711a48a743907b57be",
+    "source_sha256": "b475c1c264532b0c774aa333cad212100cbd8112653119be2074612781d021bd",
+    "commit_sha": "a88fc07d360cc027a3b5f9fa2f38fb5b6f8f1f1c"
   },
   {
     "module": "src.main",
