@@ -17,6 +17,14 @@
  """
 
 import sys
+import os
+
+script_dir = os.path.dirname(os.path.abspath(__file__))
+sys.path.append(script_dir)
+from crash_recording import enable_crash_recording
+
+NATIVE_CRASH_LOG_PATH = enable_crash_recording()
+
 import argparse
 import subprocess
 import time
@@ -31,6 +39,7 @@ def parse_command_line_args():
     arg_parser.add_argument('--open-ui', action='store_true', help='启动后直接打开渠道服管理界面')
     arg_parser.add_argument('--proxy-port', type=int, default=10717, help='mitmproxy 监听端口 (默认 10717)')
     arg_parser.add_argument('--debug', action='store_true', help='开发调试：使用 mitmweb 打开 Web 代理界面 (默认 http://127.0.0.1:8081/)')
+    arg_parser.add_argument('--mock-version', default=None, help='源码调试时向前端模拟工具版本（默认 v6.3.3-beta，不影响更新策略）')
     return arg_parser.parse_args()
 
 
@@ -38,7 +47,6 @@ CLI_ARGS = parse_command_line_args()
 
 
 import socket
-import os
 import ctypes
 import atexit
 import requests
@@ -47,8 +55,6 @@ import json
 import random
 import string
 
-script_dir = os.path.dirname(os.path.abspath(__file__))
-sys.path.append(script_dir)
 from envmgr import genv
 import hotfixmgr
 import app_state
@@ -77,13 +83,25 @@ def _configured_target_domains():
 
 
 # -- 全局异常钩子 --
+def _safe_exception_summary(exc_type, exc_tb, exc_value=None):
+    import traceback
+    frames = traceback.extract_tb(exc_tb) if exc_tb else []
+    locations = [f"{os.path.basename(frame.filename)}:{frame.lineno}:{frame.name}"
+                 for frame in frames]
+    summary = f"{exc_type.__name__}; stack={locations}"
+    # Keep the response body of an HTTP error for diagnostics.  The exception
+    # text itself can contain a request URL and is intentionally not included.
+    if isinstance(exc_value, requests.HTTPError) and exc_value.response is not None:
+        summary += f"; HTTP status={exc_value.response.status_code} response={exc_value.response.text}"
+    return summary
+
+
 def _global_excepthook(exc_type, exc_value, exc_tb):
     """处理主线程中未捕获的异常"""
     if issubclass(exc_type, KeyboardInterrupt):
         sys.__excepthook__(exc_type, exc_value, exc_tb)
         return
-    import traceback
-    tb_str = "".join(traceback.format_exception(exc_type, exc_value, exc_tb))
+    tb_str = _safe_exception_summary(exc_type, exc_tb, exc_value)
     if logger:
         logger.critical(f"未捕获的异常:\n{tb_str}")
     else:
@@ -95,8 +113,7 @@ def _threading_excepthook(args):
     """处理子线程中未捕获的异常 (Python 3.8+)"""
     if args.exc_type is SystemExit:
         return
-    import traceback
-    tb_str = "".join(traceback.format_exception(args.exc_type, args.exc_value, args.exc_traceback))
+    tb_str = _safe_exception_summary(args.exc_type, args.exc_traceback, args.exc_value)
     thread_name = args.thread.name if args.thread else "Unknown"
     if logger:
         logger.critical(f"线程 '{thread_name}' 中未捕获的异常:\n{tb_str}")
@@ -112,6 +129,8 @@ threading.excepthook = _threading_excepthook
 # 全局标志，防止handle_exit被多次调用
 _exit_handled = False
 _exit_lock = threading.Lock()
+_qt_exit_request = None
+_qt_exit_finished = threading.Event()
 
 def handle_exit():
     global _exit_handled, _dns_policy_mgr, _dns_server
@@ -140,12 +159,29 @@ def handle_exit():
     else:
         print("程序关闭，正在清理！ (logger 未初始化)")
 
+    browser_module = sys.modules.get("browser_runtime")
+    if browser_module is not None:
+        try:
+            browser_module.BrowserRuntime.shutdown()
+        except Exception:
+            if logger:
+                logger.warning("独立登录窗口清理未完成")
+
+    webview_module = sys.modules.get("webview2_host")
+    if webview_module is not None:
+        try:
+            webview_module.shutdown_hosts()
+        except Exception:
+            if logger:
+                logger.warning("WebView2 独立资料释放尚未确认")
+
     if app_state.fever_bridge is not None:
         try:
             app_state.fever_bridge.stop()
         except Exception:
             if logger:
-                logger.exception("停止平台托管登录失败")
+                from logutil import safe_exception
+                safe_exception(logger, "停止平台托管登录失败")
         app_state.fever_bridge = None
 
     if app_state.channels_helper and app_state.channels_helper.db_sync:
@@ -205,7 +241,7 @@ def handle_exit():
         if logger:
             logger.warning(f"恢复代理设置失败: {e}")
             import traceback
-            logger.debug(traceback.format_exc())
+            logger.debug("异常详情已省略")
 
     # 注销 URI Scheme（减少痕迹）
     try:
@@ -219,88 +255,50 @@ def handle_exit():
         if logger:
             logger.warning(f"注销 URI Scheme 失败: {e}")
             import traceback
-            logger.debug(traceback.format_exc())
+            logger.debug("异常详情已省略")
     print("再见!")
 
 def handle_update():
-
+    version = str(genv.get("VERSION", "") or "").strip().lower()
+    if not version or "dev" in version or "main" in version:
+        print("【在线更新】当前版本为开发版本，更新功能已关闭。")
+        return
     # 延后导入：避免在工作目录切换前导入 cloudRes/logutil 导致 log.txt 写入启动目录（如 bat 文件夹）
     from cloudRes import CloudRes
 
-    from PyQt6.QtGui import QAction
-    from PyQt6.QtWidgets import QMessageBox, QDialog, QVBoxLayout, QHBoxLayout, QLabel, QTextBrowser, QPushButton, QToolButton, QMenu, QSizePolicy, QApplication
-    from PyQt6.QtCore import Qt
-    
+    from PyQt6.QtWidgets import QDialog
+    from native_ui.dialogs import MessageBox as QMessageBox
+    from updater_dialog import UpdateDialog, web_url
+
     ignoredVersions=genv.get("ignoredVersions",[])
     #ignoredVersions=[]
-    if "dev" in genv.get("VERSION","v5.4.0").lower() or "main" in genv.get("VERSION","v5.4.0").lower():
-        print("【在线更新】当前版本为开发版本，更新功能已关闭。")
-        return
     if genv.get("CLOUD_VERSION")==genv.get("VERSION"):
         print("【在线更新】当前版本已是最新版本。")
         return
     elif not genv.get("CLOUD_VERSION") in ignoredVersions:
         print(f"【在线更新】工具有新版本：{genv.get('CLOUD_VERSION')}。")
-        details=CloudRes().get_detail_html()
-        
-        QApplication.setAttribute(Qt.ApplicationAttribute.AA_DontUseNativeDialogs, True)
-        dialog = QDialog()
-        dialog.setWindowTitle(f"新版本！")
-        dialog.setSizeGripEnabled(True)
-        dialog_layout = QVBoxLayout(dialog)
-        title_label = QLabel(f"{genv.get('VERSION')} -> {genv.get('CLOUD_VERSION')}")
-        dialog_layout.addWidget(title_label)
-        formatted_details = details.replace('\n', '<br>')
-        details_view = QTextBrowser()
-        details_view.setHtml(formatted_details)
-        details_view.setOpenExternalLinks(True)
-        details_view.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-        dialog_layout.addWidget(details_view, 1)
-        screen = QApplication.primaryScreen()
-        if screen:
-            available = screen.availableGeometry()
-            dialog.resize(int(available.width() * 0.4), int(available.height() * 0.6))
-            dialog.setMaximumSize(int(available.width() * 0.8), int(available.height() * 0.8))
-        dialog.setMinimumSize(520, 420)
-        
-        button_layout = QHBoxLayout()
-        button_layout.addStretch(1)
-        yes_btn = QPushButton("现在更新")
-        
-        no_btn = QToolButton()
-        no_btn.setText("下次提醒我")
-        no_btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
-        no_btn.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
-        no_btn.setSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Fixed)
-        no_btn.setMinimumHeight(23)
-        if CloudRes().is_update_critical():
-            pass
-        else:
-            ignore_action = QAction("忽略此版本", dialog)
-            def on_ignore(checked=False):
-                print(f"【在线更新】用户选择忽略版本{genv.get('CLOUD_VERSION')}。")
-                ignoredVersions.append(genv.get("CLOUD_VERSION"))
-                genv.set("ignoredVersions",ignoredVersions,True)
-                dialog.reject()
-
-            ignore_action.triggered.connect(on_ignore)
-        
-            menu = QMenu()
-            menu.addAction(ignore_action)
-            no_btn.setMenu(menu)
-        
-        no_btn.clicked.connect(dialog.reject)
-        yes_btn.clicked.connect(dialog.accept)
-        button_layout.addWidget(no_btn)
-        button_layout.addWidget(yes_btn)
-        dialog_layout.addLayout(button_layout)
-        
+        cloud = CloudRes()
+        dialog = UpdateDialog(
+            genv.get("VERSION"), genv.get("CLOUD_VERSION"),
+            html=cloud.local_data.get("detail_html", ""), markdown=cloud.get_detail(),
+            download_url=cloud.get_downloadUrl(), critical=cloud.is_update_critical(),
+        )
         result = dialog.exec()
-       
+        if dialog.ignore_version:
+            print(f"【在线更新】用户选择忽略版本{genv.get('CLOUD_VERSION')}。")
+            ignoredVersions.append(genv.get("CLOUD_VERSION"))
+            genv.set("ignoredVersions", ignoredVersions, True)
+
         def go_to_update():
-            url=CloudRes().get_downloadUrl()
+            url = web_url(cloud.get_downloadUrl())
             import webbrowser
-            webbrowser.open(url)
+            try:
+                opened = url.isValid() and webbrowser.open(url.toString())
+            except (webbrowser.Error, OSError):
+                opened = False
+            if not opened:
+                QMessageBox.warning(None, "无法打开更新页面", "下载地址不可用，或系统浏览器未能打开。请稍后重试。")
+                return
             QMessageBox.information(None, "提示", "请按照打开的网页指引下载更新。\n程序将自动退出。")
             sys.exit(0)
         if result == QDialog.DialogCode.Accepted:
@@ -312,7 +310,8 @@ def handle_update():
                 info_box.setText("本次更新为安全相关更新，为了保护你的账号安全，请及时更新。")
                 update_btn = info_box.addButton("现在更新", QMessageBox.ButtonRole.AcceptRole)
                 remind_btn = info_box.addButton("我知道了，下次提醒我", QMessageBox.ButtonRole.RejectRole)
-                info_box.setDefaultButton(update_btn)
+                update_btn.setEnabled(dialog.update_button.isEnabled())
+                info_box.setDefaultButton(update_btn if update_btn.isEnabled() else remind_btn)
                 info_box.exec()
                 if info_box.clickedButton() == update_btn:
                     go_to_update()
@@ -324,7 +323,37 @@ def handle_update():
         print(f"【在线更新】检测到新版本{genv.get('CLOUD_VERSION')}，但已被用户永久跳过。")
         return
 
+def _run_qt_main_loop(app):
+    global _qt_exit_request
+    from PyQt6.QtCore import QMetaObject, Qt
+
+    def request_exit():
+        QMetaObject.invokeMethod(app, "quit", Qt.ConnectionType.QueuedConnection)
+
+    app.aboutToQuit.connect(handle_exit)
+    app.setProperty("_main_loop_running", True)
+    _qt_exit_finished.clear()
+    _qt_exit_request = request_exit
+    try:
+        return app.exec()
+    finally:
+        _qt_exit_finished.set()
+        _qt_exit_request = None
+
+
 def ctrl_handler(ctrl_type):
+    request_exit = _qt_exit_request
+    if ctrl_type == 2 and request_exit is not None:  # CTRL_CLOSE_EVENT
+        try:
+            request_exit()
+        except RuntimeError:
+            # Qt can already be leaving its event loop.
+            pass
+        # Windows may terminate the process as soon as this handler returns.
+        # Leave headroom under the default five-second console-close deadline.
+        _qt_exit_finished.wait(4.5)
+        return True
+
     if ctrl_type in (0, 1, 2, 5, 6):
         handle_exit()
         # 强制结束进程，防止主线程阻塞在 Qt 事件循环 (app.exec()) 中导致程序假死
@@ -388,8 +417,8 @@ def initialize():
         self.trust_env = False
 
     _requests_mod.Session.__init__ = _no_trust_env_init
-    #Refer to https://forum.qt.io/post/833203. LGTM, yet potentially risky.
-    os.environ["QTWEBENGINE_DISABLE_SANDBOX"] = "1"
+    if sys.platform != "win32":
+        os.environ["QTWEBENGINE_DISABLE_SANDBOX"] = "1"
     genv.set("DOMAIN_TARGET", "service.mkey.163.com")
     genv.set("DOMAIN_TARGET_OVERSEA","sdk-os.mpsdk.easebar.com")
     genv.set("DOMAIN_TARGET_AUTH_STATUS", "mgbsdk.matrix.netease.com")
@@ -489,7 +518,7 @@ def initialize():
     migrate_channel_records()
     app_state.channels_helper = ChannelManager()
 
-    logger.info("初始化内置浏览器")
+    logger.info("初始化原生界面" if sys.platform == "win32" else "初始化内置浏览器")
     os.environ.pop('QT_QPA_PLATFORM_PLUGIN_PATH', None)
     os.environ.pop('QT_PLUGIN_PATH', None)
     os.environ.pop('LD_LIBRARY_PATH', None)   # Linux/macOS 下动态库搜索路径
@@ -499,14 +528,14 @@ def initialize():
     for _pvar in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy",
                   "NO_PROXY", "no_proxy"):
         os.environ.pop(_pvar, None)
-    # 双保险: 通过 Chromium 命令行参数显式禁用代理
-    _chromium_flags = os.environ.get("QTWEBENGINE_CHROMIUM_FLAGS", "")
-    if "--no-proxy-server" not in _chromium_flags:
-        os.environ["QTWEBENGINE_CHROMIUM_FLAGS"] = (
-            (_chromium_flags + " " if _chromium_flags else "") + "--no-proxy-server"
-        )
+    if sys.platform != "win32":
+        _chromium_flags = os.environ.get("QTWEBENGINE_CHROMIUM_FLAGS", "")
+        if "--no-proxy-server" not in _chromium_flags:
+            os.environ["QTWEBENGINE_CHROMIUM_FLAGS"] = (
+                (_chromium_flags + " " if _chromium_flags else "") + "--no-proxy-server"
+            )
+        from PyQt6.QtNetwork import QNetworkProxyFactory, QNetworkProxy
     from PyQt6.QtWidgets import QApplication
-    from PyQt6.QtNetwork import QNetworkProxyFactory, QNetworkProxy
     from uimgr import (
         configure_application_icon,
         configure_windows_app_identity,
@@ -533,10 +562,11 @@ def initialize():
     # 显式告知 Qt (及其内嵌 Chromium) 不使用任何代理。
     # Qt 文档: "If QNetworkProxy::applicationProxy is set, it will also be
     # used for Qt WebEngine." 这是控制 Chromium 代理行为的官方 API。
-    QNetworkProxyFactory.setUseSystemConfiguration(False)
-    QNetworkProxy.setApplicationProxy(
-        QNetworkProxy(QNetworkProxy.ProxyType.NoProxy)
-    )
+    if sys.platform != "win32":
+        QNetworkProxyFactory.setUseSystemConfiguration(False)
+        QNetworkProxy.setApplicationProxy(
+            QNetworkProxy(QNetworkProxy.ProxyType.NoProxy)
+        )
 
     if genv.get(f"{genv.get('VERSION')}_first_use",True):
         # 记录安装根目录
@@ -608,6 +638,7 @@ def handle_announcement():
     if genv.get("CLOUD_ANNO")!="":
         print(f"【公告】{genv.get('CLOUD_ANNO')}")
 def cloudBuildInfo():
+    genv.set("VERSION", "")
     try:
         from buildinfo import BUILD_INFO,VERSION
         message=BUILD_INFO
@@ -756,14 +787,14 @@ def handle_download_task(task_file_path):
         return False
     prepare_platform_workdir()
     setup_work_directory()
-    from logutil import setup_logger
+    from logutil import setup_logger, safe_exception
     logger_local = setup_logger()
     task_data = None
     try:
         with open(task_file_path, "r", encoding="utf-8") as f:
             task_data = json.load(f)
     except Exception as e:
-        logger_local.exception(f"读取下载任务文件失败: {e}")
+        safe_exception(logger_local, '读取下载任务文件失败')
         return False
     download_root = task_data.get("download_root", "")
     game_id = task_data.get("game_id", "")
@@ -777,7 +808,8 @@ def handle_download_task(task_file_path):
     progress_file = task_data.get("progress_file", "")
     control_file = task_data.get("control_file", "")
     start_args = task_data.get("start_args", "")
-    result = True
+    result = False
+    post_update_actions = None
     ui_server_process = None
     ui_server_thread = None
     stop_event = None
@@ -857,7 +889,7 @@ def handle_download_task(task_file_path):
                     if sys.platform == "win32"
                     else 0
                 )
-                logger_local.info(f"下载核心输出日志: {core_log_path}")
+                logger_local.info("下载核心输出日志已创建")
                 with open(core_log_path, "ab", buffering=0) as core_log:
                     download_process = subprocess.Popen(
                         download_cmd,
@@ -880,7 +912,18 @@ def handle_download_task(task_file_path):
                         f"installation={installation.distribution_id}, task={distribution_id}"
                     )
                     result = False
+                elif os.path.normcase(
+                    os.path.realpath(game.get_root_path(installation_id))
+                ) != os.path.normcase(os.path.realpath(download_root)):
+                    logger_local.error("下载期间安装根目录已变更，拒绝执行收尾和回写")
+                    core_error["value"] = "安装根目录已变更，请重新发起更新"
+                    result = False
                 else:
+                    if task_data.get("is_update", False):
+                        from install_actions import apply_post_update_actions
+                        post_update_actions = apply_post_update_actions(
+                            download_root, task_data.get("install_script"), logger_local
+                        )
                     installation.installed_version = version_code
                     installation.distribution_id = distribution_id
                     installation.content_id = content_id
@@ -895,7 +938,7 @@ def handle_download_task(task_file_path):
                     game.create_tool_launch_shortcut(
                         installation.path, installation.installation_id
                     )
-            elif game:
+            else:
                 logger_local.error(
                     f"下载完成但安装记录不存在，拒绝覆盖其他安装: {installation_id}"
                 )
@@ -915,14 +958,14 @@ def handle_download_task(task_file_path):
         try:
             os.remove(task_file_path)
         except Exception as e:
-            logger_local.exception(f"删除下载任务文件失败: {e}")
+            safe_exception(logger_local, '删除下载任务文件失败')
         if control_file:
             try:
                 os.remove(control_file)
             except FileNotFoundError:
                 pass
             except Exception as e:
-                logger_local.exception(f"删除下载控制文件失败: {e}")
+                safe_exception(logger_local, '删除下载控制文件失败')
         try:#尝试用explorer打开下载完成的目录
             if download_root and os.path.exists(download_root):
                 #使用正斜杠避免路径问题
@@ -936,7 +979,7 @@ def handle_download_task(task_file_path):
                 elif sys.platform == "linux":
                     subprocess.Popen(["xdg-open", download_root])
         except Exception as e:
-            logger_local.exception(f"打开下载目录失败: {e}")
+            safe_exception(logger_local, '打开下载目录失败')
         _write_download_status(progress_file, {
             "status": "done",
             "success": bool(result),
@@ -948,10 +991,11 @@ def handle_download_task(task_file_path):
             "distribution_id": distribution_id,
             "target_version": version_code,
             "content_id": content_id,
+            "post_update_actions": post_update_actions,
         })
         return result
     except Exception as e:
-        logger_local.exception(f"下载任务执行失败: {e}")
+        safe_exception(logger_local, '下载任务执行失败')
         _write_download_status(progress_file, {
             "status": "done",
             "success": False,
@@ -985,7 +1029,7 @@ def cleanup_expired_certificates():
         for cert_path, cert_name in cert_files:
             if cert_path and os.path.exists(cert_path):
                 os.remove(cert_path)
-                logger.info(f"已删除旧的{cert_name}: {cert_path}")
+                logger.info(f"已删除旧的{cert_name}")
     
     return web_cert_expired, ca_cert_expired
 
@@ -1038,15 +1082,6 @@ def generate_certificates_if_needed():
         with open(mitm_ca_cert_pem, "wb") as f:
             f.write(cert_pem)
 
-        # ── 导入 CA 证书到系统根证书存储 ──
-        if m_certmgr.import_to_root(genv.get("FP_CACERT")) == False:
-            logger.error("导入CA证书失败!")
-            if sys.platform == 'win32':
-                os.system("pause")
-            else:
-                input("导入CA证书失败，请按回车键退出。")
-            sys.exit(-1)
-
         # ── 生成服务器证书 (仍用于某些内部流程) ──
         srv_key = m_certmgr.generate_private_key(bits=2048)
         srv_cert = m_certmgr.generate_cert(
@@ -1054,9 +1089,18 @@ def generate_certificates_if_needed():
         )
         m_certmgr.export_cert(genv.get("FP_WEBCERT"), srv_cert)
         m_certmgr.export_key(genv.get("FP_WEBKEY"), srv_key)
-        logger.info("证书初始化成功!")
     else:
         logger.info("证书已存在且有效，跳过生成。")
+
+    if not m_certmgr.ensure_root_installed(genv.get("FP_CACERT")):
+        logger.error("导入或检查CA证书失败!")
+        if sys.platform == 'win32':
+            os.system("pause")
+        else:
+            input("导入或检查CA证书失败，请按回车键退出。")
+        sys.exit(-1)
+    if need_regen:
+        logger.info("证书初始化成功!")
 
 
 def setup_shortcuts():
@@ -1261,10 +1305,12 @@ def setup_network_proxy(proxy_port):
     from run_once import run_once_after_qt
     run_once_after_qt(ui_mgr)
 
+    from logutil import user_notice
+
     # 根据模式执行不同的启动逻辑
     if proxy_mode == "compat":
         # 兼容模式：无需设置代理环境变量，DNS 劫持会自动生效
-        logger.info("提示：当前使用兼容模式，通过 DNS 劫持拦截游戏流量。")
+        user_notice("提示：当前使用兼容模式，通过 DNS 劫持拦截游戏流量。")
         if uri_action == "start" and uri_game_id:
             game = game_helper.get_game(uri_game_id)
             if game:
@@ -1297,8 +1343,8 @@ def setup_network_proxy(proxy_port):
         genv.set("URI_STARTUP_VIEW", "")
     elif proxy_mode == "global":
         # 次优先级：全局模式 → 设置系统/用户级代理
-        _set_proxy(proxy_port)
-        logger.info("提示：当前使用全局代理模式，会处理本机所有网络连接。")
+        _set_proxy(app_state.proxy_mgr.port)
+        user_notice("提示：当前使用全局代理模式，会处理本机所有网络连接。")
         if auto_games:
             # 全局模式下也启动自启游戏（它们会继承代理环境变量）
             names = ", ".join(g.name for g in auto_games)
@@ -1307,7 +1353,7 @@ def setup_network_proxy(proxy_port):
                 installation = g.get_auto_start_installation()
                 g.start(installation.installation_id if installation else "")
         else:
-            logger.info("如果出现其他程序无法联网问题，可在管理页面切换为进程代理模式。")
+            user_notice("如果出现其他程序无法联网问题，可在管理页面切换为进程代理模式。")
     elif auto_games:
         # 第三优先级：进程模式但有自启游戏 → 启动自启游戏（进程级代理）
         names = ", ".join(g.name for g in auto_games)
@@ -1317,16 +1363,16 @@ def setup_network_proxy(proxy_port):
             g.start(installation.installation_id if installation else "")
     else:
         # 进程代理模式且没有自启游戏
-        logger.info("当前使用进程代理模式，请通过桌面快捷方式启动游戏。")
-        logger.info("如需设置全局代理，可在管理页面切换为全局模式。")
+        user_notice("当前使用进程代理模式，请通过桌面快捷方式启动游戏。")
+        user_notice("如需设置全局代理，可在管理页面切换为全局模式。")
 
     if proxy_mode == "compat":
         logger.info("兼容模式已就绪！DNS 劫持和反向代理已启动。")
     else:
-        logger.info(f"mitmproxy 代理模式已就绪！监听端口: {proxy_port}")
-    logger.info("拦截成功，您现在可以打开游戏了。游戏将通过代理自动路由。")
-    logger.warning("如果您在之前已经打开了游戏，请关闭游戏后重新打开，否则工具不会生效！")
-    logger.info("登入账号且已经··进入游戏··后，您可以关闭本工具。")
+        logger.info(f"mitmproxy 代理模式已就绪！监听端口: {app_state.proxy_mgr.port}")
+    logger.info("代理已就绪，等待游戏请求；尚未确认游戏流量拦截或响应改写。")
+    user_notice("如果您在之前已经打开了游戏，请关闭游戏后重新打开，否则工具不会生效！", level="WARNING")
+    user_notice("登入账号且已经··进入游戏··后，您可以关闭本工具。")
 
 
 def _setup_compat_mode(addon):
@@ -1421,7 +1467,7 @@ def _ask_user_confirmation(title: str, message: str) -> bool:
     # 1. 尝试使用 Qt 对话框（如果已初始化）
     try:
         if app_state.app is not None:
-            from PyQt6.QtWidgets import QMessageBox
+            from native_ui.dialogs import MessageBox as QMessageBox
             reply = QMessageBox.question(
                 None, title, message,
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
@@ -1507,7 +1553,7 @@ def _check_and_handle_port_443():
             logger.warning(f"查找占用进程失败: {e}")
 
     if not occupying_pids:
-        logger.warning("无法确定占用 443 端口的进程，请手动关闭后重试")
+        logger.warning("无法确定占用 443 端口的进程")
         _ask_user_confirmation("端口占用", "无法确定占用 443 端口的进程。\n请手动关闭相关进程后按确认继续。")
         return
 
@@ -1559,7 +1605,9 @@ def _check_and_handle_port_443():
                     except Exception as e:
                         logger.error(f"终止进程失败: {e}")
         except psutil.AccessDenied:
-            logger.warning(f"无权限访问进程 {pid}，请以管理员身份运行")
+            logger.warning(f"无权限访问进程 {pid}")
+            from logutil import user_notice
+            user_notice(f"无权限访问进程 {pid}，请以管理员身份运行", level="WARNING")
         except psutil.NoSuchProcess:
             pass
         except Exception as e:
@@ -1575,15 +1623,10 @@ def handle_error_and_exit(e):
         genv.set("last_run_error", str(e), True)
     except Exception:
         pass
-    try:
-        import debugmgr
-        debugmgr.DebugMgr().export_debug_info()
-    except:
-        pass
     if logger: # Check if logger was initialized
-        logger.exception(
-            f"发生未处理的异常:{e}.反馈时请发送日志！\n日志路径:{genv.get('FP_WORKDIR')}下的log.txt"
-        )
+        from logutil import user_notice
+        logger.error(f"发生未处理的异常: {_safe_exception_summary(type(e), e.__traceback__, e)}")
+        user_notice("发生未处理的异常，请反馈日志。", level="ERROR")
     else:
         print(f"发生未处理的异常:{e}. 日志记录器未初始化。")
         # Try to provide workdir info if genv is available
@@ -1636,9 +1679,27 @@ def main(cli_args=None):
     # Initialize logger (assign to global logger variable)
     from logutil import setup_logger
     logger = setup_logger() 
+    if NATIVE_CRASH_LOG_PATH:
+        logger.info(f"原生故障记录文件: {NATIVE_CRASH_LOG_PATH}")
+    else:
+        logger.warning("无法启用原生故障文件记录")
+        from logutil import user_notice
+        user_notice("无法启用原生故障文件记录，请检查用户目录/临时目录是否可写", level="WARNING")
 
     try:
         cloudBuildInfo()
+        from telemetry import configure as configure_debug_mode
+        # The persisted UI choice behaves like the existing --debug flag.
+        # An explicit --debug on a versioned build also opts in to telemetry.
+        configure_debug_mode(cli_args)
+        CLI_ARGS.debug = cli_args.debug
+        from telemetry import start_telemetry, collect_proxy_state
+        if start_telemetry(cli_args.debug, genv.get('VERSION', '')):
+            logger.info('调试遥测已启动')
+        if cli_args.debug:
+            proxy_state = collect_proxy_state(cli_args.proxy_port)
+            logger.info('启动前代理状态: {}', proxy_state)
+        genv.set("MOCK_VERSION", getattr(cli_args, "mock_version", None))
         # hotfix gate: verify config cache can be written before importing most app modules.
         # macOS PyInstaller hotfixes are loaded via an import hook, so it must be installed
         # before initialize() pulls in channel/proxy/UI modules.
@@ -1684,20 +1745,17 @@ def main(cli_args=None):
 
         # setup_network_proxy → _set_proxy → _broadcast_env_change 可能导致
         # Qt 重新读取系统代理。必须在此之后再次显式设置 NoProxy。
-        from PyQt6.QtNetwork import QNetworkProxy
-        QNetworkProxy.setApplicationProxy(
-            QNetworkProxy(QNetworkProxy.ProxyType.NoProxy)
-        )
+        if sys.platform != "win32":
+            from PyQt6.QtNetwork import QNetworkProxy
+            QNetworkProxy.setApplicationProxy(
+                QNetworkProxy(QNetworkProxy.ProxyType.NoProxy)
+            )
         
         # The proxy runs in a background thread.
         # Keep the main thread alive (for Qt event loop or simple wait).
         app = app_state.app
         if app is not None:
-            # If a Qt application exists, run its event loop.
-            # 在Qt退出前执行清理
-            app.aboutToQuit.connect(handle_exit)
-            app.setProperty("_main_loop_running", True)
-            app.exec()
+            _run_qt_main_loop(app)
             # Qt已退出，但handle_exit可能还没完成，稍等一下
             time.sleep(0.2)
         else:
