@@ -1,5 +1,5 @@
 {
-  "lastModified": 1797273948,
+  "lastModified": 1797275245,
   "version": "v6.3.4-stable",
   "hotfix": [
     {
@@ -1353,6 +1353,185 @@
       "target_commit": "a88fc07d360cc027a3b5f9fa2f38fb5b6f8f1f1c",
       "note": "修复导入账号后偶发出现「WebView2 运行失败，请关闭窗口后重试。」故障页的问题。",
       "source_sha256": "0940d6a4172d3d92274bdc8c2fb668fcc2a054dc21c74ba03c2b601f3a824f33"
+    },
+    {
+      "need_hotfix_version": [
+        "v5.8.3.1-beta"
+      ],
+      "target_module": "main",
+      "target_commit": "fc2f680be14d1c9c5b48a4d53e0758685ee6f857",
+      "note": "新增文档站同域的 Gitea 下载源，改善云配置和热更新的可用性。",
+      "source_sha256": "912708dff281593d51136e0f98eb017202f1475cc13c78d7f5ec55a92f85979f"
+    },
+    {
+      "need_hotfix_version": [
+        "v5.9.0-beta",
+        "v5.9.1-stable"
+      ],
+      "target_module": "main",
+      "target_commit": "727b4ede48df8e03e194fa1dfc8b82d8576a22fc",
+      "note": "新增文档站同域的 Gitea 下载源，改善云配置和热更新的可用性。",
+      "source_sha256": "6b2d3d36f24e4d1701ffa7d8997c1dc9635fd64b9a8b80eb9a7591c508912c5a"
+    },
+    {
+      "need_hotfix_version": [
+        "v6.0.0-beta",
+        "v6.0.1-stable",
+        "v6.0.2-stable"
+      ],
+      "target_module": "main",
+      "target_commit": "f18073ffaaae0149d3538d792e9f27a4aabf2678",
+      "note": "新增文档站同域的 Gitea 下载源，改善云配置和热更新的可用性。",
+      "source_sha256": "782c3f27cbf8a4f6fcc3513c419bb9720ada29ab4aa45f34140c0fe2bbf06d4f"
+    },
+    {
+      "need_hotfix_version": [
+        "v6.0.0-beta",
+        "v6.0.1-stable",
+        "v6.0.2-stable",
+        "v6.0.4-stable",
+        "v6.0.5-beta",
+        "v6.1.0-stable"
+      ],
+      "target_module": "hotfixmgr",
+      "target_commit": "d6fa26b6b7a16b61b74d7513c13bc763137dd802",
+      "note": "新增文档站同域的 Gitea 下载源，改善云配置和热更新的可用性。",
+      "source_sha256": "5da8798201efe45f38efb6f3272a4373a101445ed4e30ad97a66077af95fa67c"
+    },
+    {
+      "need_hotfix_version": [
+        "v6.0.4-stable"
+      ],
+      "target_module": "main",
+      "target_commit": "068fc8469911307d55d7c53c2a11853bd71bd122",
+      "note": "新增文档站同域的 Gitea 下载源，改善云配置和热更新的可用性。",
+      "source_sha256": "d9e7a787cb84548091d33216a243fc121c0d88aadd24b95e85829bb23c13d618"
+    },
+    {
+      "need_hotfix_version": [
+        "v6.0.5-beta",
+        "v6.1.0-stable"
+      ],
+      "target_module": "main",
+      "target_commit": "e92e21e8b781926bd872c846506790725ca752f8",
+      "note": "新增文档站同域的 Gitea 下载源，改善云配置和热更新的可用性。",
+      "source_sha256": "88d5aa32530e35bdc3cd693b10d3a017763bee91276b4930ac8a11bceed2ef86"
+    },
+    {
+      "need_hotfix_version": [
+        "v6.1.0-mac"
+      ],
+      "target_module": "main",
+      "target_commit": "31527dc305f261d3b9be84b1d8d6b5e15c335783",
+      "note": "新增文档站同域的 Gitea 下载源，改善云配置和热更新的可用性。",
+      "source_sha256": "ca01c787b9145543daaa6933c839818cdb9630506214cc978412e8947b74ca66"
+    },
+    {
+      "need_hotfix_version": [
+        "v6.1.0-mac",
+        "v6.2.0-beta"
+      ],
+      "target_module": "hotfixmgr",
+      "target_commit": "d0a19e23605877d86e2b700a1024bd59b35eb3cc",
+      "note": "新增文档站同域的 Gitea 下载源，改善云配置和热更新的可用性。",
+      "source_sha256": "d945d3d9e718231e8149fafdec246d827cc6d59fd0bee5b8b2e0028bc3c736ff"
+    },
+    {
+      "need_hotfix_version": [
+        "v6.2.0-beta"
+      ],
+      "target_module": "main",
+      "target_commit": "7ca00fbef0ca220b1f8c2aeb98861ff8476c65e0",
+      "note": "新增文档站同域的 Gitea 下载源，改善云配置和热更新的可用性。",
+      "source_sha256": "3aca152542748c186ae8337c7daa81da20aab026bd938c8b5aa15b91b11342c1"
+    },
+    {
+      "need_hotfix_version": [
+        "v6.2.1-stable",
+        "v6.2.2-stable",
+        "v6.2.3-stable"
+      ],
+      "target_module": "main",
+      "target_commit": "bcfeb78702df54a866fc7d8f86b8f9f25ba6aced",
+      "note": "新增文档站同域的 Gitea 下载源，改善云配置和热更新的可用性。",
+      "source_sha256": "3d1c3e2e6e7dbe65cff763bd0ed0b3925cf1d9e9e0613cba0a8c56cd9dc918ae"
+    },
+    {
+      "need_hotfix_version": [
+        "v6.2.1-stable",
+        "v6.2.2-stable",
+        "v6.2.3-stable",
+        "v6.3.0-stable",
+        "v6.3.1-beta",
+        "v6.3.2-stable"
+      ],
+      "target_module": "hotfixmgr",
+      "target_commit": "ca59999c33ab08206c54320aac259fb8c8138b2c",
+      "note": "新增文档站同域的 Gitea 下载源，改善云配置和热更新的可用性。",
+      "source_sha256": "6810b79f2a5c7575e33e2a7dabeb50b06d2436653e4a3ba38eff58484ee26969"
+    },
+    {
+      "need_hotfix_version": [
+        "v6.3.0-stable"
+      ],
+      "target_module": "main",
+      "target_commit": "e43d18d81ac198f2d7c19a47e7b96bc00299df1f",
+      "note": "新增文档站同域的 Gitea 下载源，改善云配置和热更新的可用性。",
+      "source_sha256": "84ef03284ee4f0b46fdf99ac528447a34e72d872fd690375751a8d816cae8d04"
+    },
+    {
+      "need_hotfix_version": [
+        "v6.3.1-beta"
+      ],
+      "target_module": "main",
+      "target_commit": "66b70a2b260cb7b02a813ac73826b30b8543fff1",
+      "note": "新增文档站同域的 Gitea 下载源，改善云配置和热更新的可用性。",
+      "source_sha256": "e31f66134b5543852efbfaf4349eb7e102066885d368aee731601ea7d1707623"
+    },
+    {
+      "need_hotfix_version": [
+        "v6.3.2-stable"
+      ],
+      "target_module": "main",
+      "target_commit": "2ff4d1a3b5adfdbd85a49d37485546ce06f19fa9",
+      "note": "新增文档站同域的 Gitea 下载源，改善云配置和热更新的可用性。",
+      "source_sha256": "d1110f50f020ebfbb47d322fb87e9ef5495f69fcb99efc75836e65b6e9db7b7a"
+    },
+    {
+      "need_hotfix_version": [
+        "v6.3.3-beta"
+      ],
+      "target_module": "hotfixmgr",
+      "target_commit": "97937abdb4835734d5ccefccccceee1ac350d732",
+      "note": "新增文档站同域的 Gitea 下载源，改善云配置和热更新的可用性。",
+      "source_sha256": "570d76b3a24654b901c5294b33afe013428efad050e80f0efc481659cfafedf2"
+    },
+    {
+      "need_hotfix_version": [
+        "v6.3.4-stable"
+      ],
+      "target_module": "main",
+      "target_commit": "50d236383085f2f0b8db35a783fac4a1074d0652",
+      "note": "新增文档站同域的 Gitea 下载源，改善云配置和热更新的可用性。",
+      "source_sha256": "ad2d1e987de1ba70c62898261be095bce2cabd8d3809fcf9fe235d4f7c3332a8"
+    },
+    {
+      "need_hotfix_version": [
+        "v6.3.3-beta"
+      ],
+      "target_module": "main",
+      "target_commit": "afc1143223e7cf84e8a9d4422de0e2e2b7970791",
+      "note": "新增文档站同域的 Gitea 下载源，改善云配置和热更新的可用性。",
+      "source_sha256": "f43f46e96c55102421019d26280d2e7f42051ff367e5d77eb7221672cd7b9437"
+    },
+    {
+      "need_hotfix_version": [
+        "v6.3.4-stable"
+      ],
+      "target_module": "hotfixmgr",
+      "target_commit": "50d236383085f2f0b8db35a783fac4a1074d0652",
+      "note": "新增文档站同域的 Gitea 下载源，改善云配置和热更新的可用性。",
+      "source_sha256": "bf0bbae0ae45e66965e2d67f70711c39c03bf0617f8990b3b948496065b5e5cf"
     }
   ],
   "shortcuts": [
