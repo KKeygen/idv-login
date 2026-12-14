@@ -356,8 +356,9 @@ def _get_verified_hotfix(item, url, fallbacks, required):
 
 def _build_remote_source_info(module_name: str, commit: str) -> Tuple[str, List[str]]:
     remote_rel = "src/" + "/".join(module_name.split(".")) + ".py"
-    url = f"https://git.keygen.eu.org/keygen/idv-login/raw/commit/{commit}/{remote_rel}"
+    url = f"https://git.snakekiss.com/keygen/idv-login/raw/commit/{commit}/{remote_rel}"
     fallbacks = [
+        f"https://git.keygen.eu.org/keygen/idv-login/raw/commit/{commit}/{remote_rel}",
         f"https://gitee.com/opguess/idv-login/raw/{commit}/{remote_rel}",
         f"https://cdn.jsdelivr.net/gh/KKeygen/idv-login@{commit}/{remote_rel}",
         f"https://raw.githubusercontent.com/KKeygen/idv-login/{commit}/{remote_rel}",
