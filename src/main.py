@@ -130,6 +130,8 @@ threading.excepthook = _threading_excepthook
 # 全局标志，防止handle_exit被多次调用
 _exit_handled = False
 _exit_lock = threading.Lock()
+_qt_exit_request = None
+_qt_exit_finished = threading.Event()
 
 def handle_exit():
     global _exit_handled, _dns_policy_mgr, _dns_server
@@ -329,7 +331,37 @@ def handle_update():
         print(f"【在线更新】检测到新版本{genv.get('CLOUD_VERSION')}，但已被用户永久跳过。")
         return
 
+def _run_qt_main_loop(app):
+    global _qt_exit_request
+    from PyQt6.QtCore import QMetaObject, Qt
+
+    def request_exit():
+        QMetaObject.invokeMethod(app, "quit", Qt.ConnectionType.QueuedConnection)
+
+    app.aboutToQuit.connect(handle_exit)
+    app.setProperty("_main_loop_running", True)
+    _qt_exit_finished.clear()
+    _qt_exit_request = request_exit
+    try:
+        return app.exec()
+    finally:
+        _qt_exit_finished.set()
+        _qt_exit_request = None
+
+
 def ctrl_handler(ctrl_type):
+    request_exit = _qt_exit_request
+    if ctrl_type == 2 and request_exit is not None:  # CTRL_CLOSE_EVENT
+        try:
+            request_exit()
+        except RuntimeError:
+            # Qt can already be leaving its event loop.
+            pass
+        # Windows may terminate the process as soon as this handler returns.
+        # Leave headroom under the default five-second console-close deadline.
+        _qt_exit_finished.wait(4.5)
+        return True
+
     if ctrl_type in (0, 1, 2, 5, 6):
         handle_exit()
         # 强制结束进程，防止主线程阻塞在 Qt 事件循环 (app.exec()) 中导致程序假死
@@ -1660,11 +1692,7 @@ def main(cli_args=None):
         # Keep the main thread alive (for Qt event loop or simple wait).
         app = app_state.app
         if app is not None:
-            # If a Qt application exists, run its event loop.
-            # 在Qt退出前执行清理
-            app.aboutToQuit.connect(handle_exit)
-            app.setProperty("_main_loop_running", True)
-            app.exec()
+            _run_qt_main_loop(app)
             # Qt已退出，但handle_exit可能还没完成，稍等一下
             time.sleep(0.2)
         else:

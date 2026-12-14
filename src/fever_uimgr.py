@@ -291,7 +291,9 @@ class FeverWindow(_WindowsFramelessWindow):
             return True
         except Exception:
             _log_failure(self.manager.ui_logger, 'WebView2 ' + method)
-            self._host_failed()
+            # A failed request to move keyboard focus does not mean the host exited.
+            if method != 'focus':
+                self._host_failed()
             return False
 
     def _event(self, name, data):
