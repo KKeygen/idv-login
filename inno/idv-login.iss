@@ -73,7 +73,7 @@ Name: "{autodesktop}\IDV Login"; Filename: "{app}\点我启动工具.bat"; Param
 
 [Run]
 Filename: "{app}\点我启动工具.bat"; Parameters: "--open-ui"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent; Check: CanLaunchApplication
-Filename: "https://kkeygenn.feishu.cn/wiki/J0V4wbm3Bi5LOVkEN7wcvwSEn0e"; Description: "查看教程"; Flags: postinstall shellexec runasoriginaluser
+Filename: "https://docs.snakekiss.com/"; Description: "查看教程"; Flags: postinstall shellexec runasoriginaluser
 
 [Code]
 
@@ -241,7 +241,7 @@ begin
       Result := False;
       Exit;
     end;
-    OpenURL('https://kkeygenn.feishu.cn/wiki/W3IfwUkUki6cYqkJ5grckRmvnWb#doxcnqGFuI329MORYmWzbWsXlsR');
+    OpenURL('https://docs.snakekiss.com/faq/#q31');
   end;
   WriteInstallerLog('WindowsVersionCheck=PASS');
 
@@ -256,7 +256,7 @@ begin
       mbInformation, MB_OKCANCEL);
     WriteInstallerLog(Format('VCRedistPromptResponse=%d', [Response]));
     if Response = IDOK then
-      OpenURL('https://kkeygenn.feishu.cn/wiki/W3IfwUkUki6cYqkJ5grckRmvnWb#doxcnLjPJuX1bpjzumtCYBp6prd');
+      OpenURL('https://docs.snakekiss.com/faq/#q30');
   end;
   WriteInstallerLog('InitializeSetup end (continue install)');
 end;

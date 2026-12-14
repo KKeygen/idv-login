@@ -615,7 +615,7 @@ class MpayDBSync:
             import webbrowser
             cloud = app_state.cloud_res
             url = cloud.get_by_game_id_and_key(game, 'account_help_url') if cloud else None
-            return lambda: webbrowser.open(url or 'https://kkeygenn.feishu.cn/wiki/J0V4wbm3Bi5LOVkEN7wcvwSEn0e')
+            return lambda: webbrowser.open(url or 'https://docs.snakekiss.com/')
         if role is not None:
             return lambda: app_state.ui_mgr.open_for_game(game, 'accounts') if app_state.ui_mgr else None
         from sauth_feedback import failure_details
