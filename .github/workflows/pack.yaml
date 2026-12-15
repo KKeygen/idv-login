@@ -1,19 +1,17 @@
 name: Build and Package
+run-name: Repack v6.3.4-stable Windows installer with Yuque help links
 
 permissions:
   contents: read
 
 on:
-    workflow_dispatch:
+  workflow_dispatch:
 
 jobs:
   build-windows:
     runs-on: windows-latest
-
-    strategy:
-      matrix:
-        python-version: [3.12.10]
-
+    env:
+      PYTHON_VERSION: "3.12.10"
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -23,12 +21,12 @@ jobs:
         uses: actions/cache@v4
         with:
           path: python-embed
-          key: windows-python-embed-deps-v2-${{ matrix.python-version }}-${{ hashFiles('requirements.txt') }}
+          key: windows-python-embed-deps-v2-${{ env.PYTHON_VERSION }}-${{ hashFiles('requirements.txt') }}
 
       - name: Download Python Embedded
         if: steps.cache-python.outputs.cache-hit != 'true'
         run: |
-          Invoke-WebRequest -Uri https://www.python.org/ftp/python/${{ matrix.python-version }}/python-${{ matrix.python-version }}-embed-amd64.zip -OutFile python-embed.zip
+          Invoke-WebRequest -Uri https://www.python.org/ftp/python/${{ env.PYTHON_VERSION }}/python-${{ env.PYTHON_VERSION }}-embed-amd64.zip -OutFile python-embed.zip
           Expand-Archive python-embed.zip -DestinationPath python-embed
 
           $pthFile = Get-ChildItem -Path python-embed -Filter "python*._pth" | Select-Object -First 1
@@ -39,6 +37,7 @@ jobs:
               $content += "import site"
           }
           $content | Set-Content $pthFile.FullName -Encoding UTF8
+        shell: pwsh
 
       - name: Set up Python Embedded
         if: steps.cache-python.outputs.cache-hit != 'true'
@@ -54,18 +53,19 @@ jobs:
         run: |
           .\python-embed\python.exe -m pip install -r requirements.txt
           .\python-embed\python.exe -m pip install pywin32
+        shell: pwsh
 
       - name: Stage signed Microsoft WebView2 loader
         run: ./python-embed/python.exe tools/prepare_webview2_loader.py
         shell: pwsh
 
       - name: Insert build info
+        shell: pwsh
         run: |
           $buildInfo = 'BUILD_INFO="Build in ${{github.run_id}}(${{github.sha}})"'
-          $versionInfo = 'VERSION="${{github.ref_name}}"'
+          $versionInfo = 'VERSION="v6.3.4-stable"'
           $buildInfo | Out-File -FilePath src/buildinfo.py -Encoding utf8
           $versionInfo | Out-File -FilePath src/buildinfo.py -Encoding utf8 -Append
-        shell: pwsh
 
       - name: Compile application Python files
         run: |
@@ -109,6 +109,25 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Qt packaging smoke check failed ($LASTEXITCODE)" }
         shell: pwsh
 
+      - name: Record verification from the final staged application
+        run: |
+          $commitSha = git rev-parse HEAD
+          .\python-embed\python.exe tools/generate_verification.py `
+            --src-root src `
+            --staged-root dist/src `
+            --start-bat dist/点我启动工具.bat `
+            --verification-file build-reports/release-verification.json `
+            --commit-sha "$commitSha"
+          if ($LASTEXITCODE -ne 0) { throw "Release verification generation failed" }
+        shell: pwsh
+
+      - name: Archive release verification delta
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-verification
+          path: build-reports/release-verification.json
+          if-no-files-found: error
+
       - name: Archive Qt size report
         if: always()
         uses: actions/upload-artifact@v4
@@ -116,6 +135,22 @@ jobs:
           name: windows-qt-size-report
           path: build-reports/windows-qt-size.json
           if-no-files-found: warn
+
+      - name: Verify tutorial URLs in installer script and staged bytecode
+        shell: python
+        run: |
+          from pathlib import Path
+          guide = 'https://www.yuque.com/keygen/kg2r5k/izpgpf4g3ecqsbf3'
+          faq = 'https://www.yuque.com/keygen/kg2r5k/sni3150i6dfykkt1'
+          for path, urls in {
+              'inno/idv-login.iss': [guide, faq+'#TXNIg', faq+'#qy7EN'],
+              'dist/src/const.pyc': [guide, faq],
+              'dist/src/mpay_db_sync.pyc': [guide],
+              'dist/src/buildinfo.pyc': ['v6.3.4-stable'],
+          }.items():
+              data = Path(path).read_bytes()
+              assert b'feishu.cn' not in data and all(url.encode() in data for url in urls), path
+              print(path, 'OK')
 
       - name: Install Inno Setup
         run: choco install innosetup -y
@@ -128,11 +163,11 @@ jobs:
 
       - name: Build installer
         run: |
-          $outputBase = "idv-login-${{github.ref_name}}-Py${{ matrix.python-version }}"
+          $outputBase = "idv-login-v6.3.4-stable"
           New-Item -ItemType Directory -Force -Path dist-installer | Out-Null
           $outputDir = (Resolve-Path dist-installer).Path
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" `
-            /DAppVersion="${{github.ref_name}}" `
+            /DAppVersion="v6.3.4-stable" `
             /DOutputBaseFilename=$outputBase `
             /DOutputDir=$outputDir `
             inno/idv-login.iss
@@ -143,43 +178,4 @@ jobs:
         with:
           name: windows-installer
           path: |
-            .\dist-installer\idv-login-${{github.ref_name}}-Py${{ matrix.python-version }}.exe
-
-  build-macos:
-    runs-on: macos-latest
-    env:
-      PYTHON_VERSION: "3.12"
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: ${{ env.PYTHON_VERSION }}
-          cache: 'pip'
-
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install pyinstaller
-
-      - name: Insert build info
-        shell: bash
-        run: |
-          echo 'BUILD_INFO="Build in ${{github.run_id}}(${{github.sha}})"' > src/buildinfo.py
-          echo 'VERSION="${{github.ref_name}}"' >> src/buildinfo.py
-
-      - name: Build with PyInstaller
-        run: |
-          NAME="idv-login-${{github.ref_name}}-mac"
-          pyinstaller -F src/main.py -n "$NAME" -i assets/icon.ico
-        shell: bash
-
-      - name: Archive production artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: macos-pyinstaller
-          path: |
-            dist/idv-login-${{github.ref_name}}-mac
+            .\dist-installer\idv-login-v6.3.4-stable.exe
