@@ -367,6 +367,12 @@
   },
   {
     "module": "src.buildinfo",
+    "marshal_sha256": "ae1c72f902e52ba4ccfd86913081644e6397afe37a5bcb1e44ad46449a2ef1ab",
+    "source_sha256": "e24ca0c868a7db2e15b26e835be7be9dbf56c022cefdf22072b7a3db91896b6c",
+    "commit_sha": "ac3c3c91072fdb007472766c7bae2afc8f4bd2f2"
+  },
+  {
+    "module": "src.buildinfo",
     "marshal_sha256": "902779b90ca6069099bcecde1997e065cf88e5541e04a6769cb38159bcba31ee",
     "source_sha256": "e2f2ca2233fcab422a650f47b97b3ad4c57584084924fb2296cc04d266380c23",
     "commit_sha": "25abf230f3ed46d06af82354fb41de8f74a8a686"
@@ -2941,6 +2947,12 @@
   },
   {
     "module": "src.const",
+    "marshal_sha256": "06ded3eee9ae46f74d43f76e19a23e88940c69d44b0eb0e7d0432b2aecbc990f",
+    "source_sha256": "d1a9743b6299746956895b7551994d606f079b5b6f7b9a9e8eb341ba0f9fa528",
+    "commit_sha": "ac3c3c91072fdb007472766c7bae2afc8f4bd2f2"
+  },
+  {
+    "module": "src.const",
     "marshal_sha256": "4137100a75c121ad738d33a8371113c0468dac351e1cc4b61c8e9d61ce7eba98",
     "source_sha256": "de43ed1581f64082f9023f87f8e6ead295b0bdfacdb85266cd2a8912e3deefd9",
     "commit_sha": "ff35ae375ec24f04cc8ea7a2930b371f2a280663"
@@ -4654,6 +4666,12 @@
     "marshal_sha256": "08f0f6ce234f8f02112a6c2191c34360a6768ffbe652f1c757ed02eaa963fd9b",
     "source_sha256": "8879904b1824502a4bfdcf42edd1cbf3ede8d3edf3a85085d8195f14610e4972",
     "commit_sha": "44fa2751c9919f3ab5567465b3f810f997b47b39"
+  },
+  {
+    "module": "src.mpay_db_sync",
+    "marshal_sha256": "7fe9eea5112540afcb6c722becfc60e35d34862d7590bfd14135b103b4512ac3",
+    "source_sha256": "c5928163bec1aa09b2966c0c736da1a38fa7f05dbf6d85a28e5f2045854df5ef",
+    "commit_sha": "ac3c3c91072fdb007472766c7bae2afc8f4bd2f2"
   },
   {
     "module": "src.mpay_db_sync",
