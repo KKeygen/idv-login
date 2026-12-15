@@ -7,7 +7,7 @@
 
 
 项目仓库：[click](https://github.com/KKeygen/idv-login)
-教程：[click](https://docs.snakekiss.com/)
+教程：[语雀使用教程](https://www.yuque.com/keygen/kg2r5k/izpgpf4g3ecqsbf3)
 
 ## 1. 使用方式
 

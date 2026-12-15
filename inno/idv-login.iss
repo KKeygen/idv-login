@@ -73,7 +73,7 @@ Name: "{autodesktop}\IDV Login"; Filename: "{app}\点我启动工具.bat"; Param
 
 [Run]
 Filename: "{app}\点我启动工具.bat"; Parameters: "--open-ui"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent; Check: CanLaunchApplication
-Filename: "https://docs.snakekiss.com/"; Description: "查看教程"; Flags: postinstall shellexec runasoriginaluser
+Filename: "https://www.yuque.com/keygen/kg2r5k/izpgpf4g3ecqsbf3"; Description: "查看教程"; Flags: postinstall shellexec runasoriginaluser
 
 [Code]
 
@@ -232,7 +232,7 @@ begin
     WriteInstallerLog('WindowsVersionCheck=FAIL (min 10.0.17763)');
     Response := MsgBox(
       '当前系统版本过低，最低需要 Windows 10 1809 (10.0.17763) 或更高版本。' + #13#10 +
-      '点击“确定”将打开说明页面；点击“取消”将退出安装。',
+      '点击“确定”查看语雀常见问题第 31 题，点击“取消”退出安装。',
       mbError, MB_OKCANCEL);
     WriteInstallerLog(Format('WindowsVersionPromptResponse=%d', [Response]));
     if Response = IDCANCEL then
@@ -241,7 +241,7 @@ begin
       Result := False;
       Exit;
     end;
-    OpenURL('https://docs.snakekiss.com/faq/#q31');
+    OpenURL('https://www.yuque.com/keygen/kg2r5k/sni3150i6dfykkt1#qy7EN');
   end;
   WriteInstallerLog('WindowsVersionCheck=PASS');
 
@@ -252,11 +252,11 @@ begin
     Response := MsgBox(
       '未检测到 VC14 运行库（Microsoft Visual C++ 2015-2022 Redistributable）。' + #13#10 +
       '不安装可能导致软件启动后闪退。' + #13#10 +
-      '点击“确定”将打开下载说明页面；点击“取消”继续安装。',
+      '点击“确定”查看语雀常见问题第 30 题，点击“取消”继续安装。',
       mbInformation, MB_OKCANCEL);
     WriteInstallerLog(Format('VCRedistPromptResponse=%d', [Response]));
     if Response = IDOK then
-      OpenURL('https://docs.snakekiss.com/faq/#q30');
+      OpenURL('https://www.yuque.com/keygen/kg2r5k/sni3150i6dfykkt1#TXNIg');
   end;
   WriteInstallerLog('InitializeSetup end (continue install)');
 end;
