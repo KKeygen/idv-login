@@ -38,25 +38,26 @@ jobs:
           with:
             fetch-depth: 0
             ref: main
+            persist-credentials: false
 
-        - name: Sync to Gitea over SSH
+        - name: Sync to Gitea over HTTPS
           env:
-            GITEA_SSH_URL: ${{ secrets.GITEA_SSH_URL }}
-            GITEA_SSH_KEY: ${{ secrets.GITEA_SSH_KEY }}
-            GITEA_SSH_KNOWN_HOSTS: ${{ secrets.GITEA_SSH_KNOWN_HOSTS }}
+            GITEA_HTTPS_URL: ${{ secrets.GITEA_HTTPS_URL }}
+            GITEA_USERNAME: ${{ secrets.GITEA_USERNAME }}
+            GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
+            GIT_TERMINAL_PROMPT: "0"
           run: |
-            # Keep the SSH endpoint and its resolved origin addresses out of logs.
-            python3 - <<'PYMASK'
-            import os, socket, urllib.parse
-            host = urllib.parse.urlparse(os.environ["GITEA_SSH_URL"]).hostname
-            print(f"::add-mask::{host}")
-            for address in {entry[4][0] for entry in socket.getaddrinfo(host, None)}:
-                print(f"::add-mask::{address}")
-            PYMASK
+            set -eu
             umask 077
-            printf '%s\n' "$GITEA_SSH_KEY" > "$RUNNER_TEMP/gitea-key"
-            printf '%s\n' "$GITEA_SSH_KNOWN_HOSTS" > "$RUNNER_TEMP/gitea-known-hosts"
-            trap 'rm -f "$RUNNER_TEMP/gitea-key" "$RUNNER_TEMP/gitea-known-hosts"' EXIT
-            export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/gitea-key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/gitea-known-hosts -o ConnectTimeout=15"
-            # Keep every branch and preserve displaced Gitea heads before rewrites.
-            python3 tools/mirror_gitea_branches.py
+            export GIT_ASKPASS="$(mktemp "$RUNNER_TEMP/gitea-askpass.XXXXXX")"
+            trap 'rm -f "$GIT_ASKPASS"' EXIT
+            cat > "$GIT_ASKPASS" <<'ASKPASS'
+            #!/bin/sh
+            case "$1" in
+              Username*) printf '%s\n' "$GITEA_USERNAME" ;;
+              Password*) printf '%s\n' "$GITEA_TOKEN" ;;
+              *) exit 1 ;;
+            esac
+            ASKPASS
+            chmod 700 "$GIT_ASKPASS"
+            LC_ALL=C python3 tools/mirror_gitea_branches.py

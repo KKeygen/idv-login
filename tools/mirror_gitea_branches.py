@@ -2,6 +2,7 @@
 import os
 import subprocess
 import sys
+from urllib.parse import urlsplit
 
 
 SOURCE = 'refs/remotes/origin/'
@@ -9,8 +10,12 @@ TARGET = 'refs/idv-gitea-mirror/'
 
 
 def git(*args, capture=False, allowed=(0,)):
-    result = subprocess.run(['git', *args], text=True,
-                            stdout=subprocess.PIPE if capture else None)
+    # Keep the private endpoint and transport diagnostics out of public CI logs.
+    result = subprocess.run(
+        ['git', '-c', 'credential.helper=', '-c', 'http.followRedirects=false', *args],
+        text=True, stdout=subprocess.PIPE if capture else subprocess.DEVNULL,
+        stderr=subprocess.PIPE, errors='replace',
+    )
     if result.returncode not in allowed:
         raise RuntimeError(f'git {args[0]} failed (exit {result.returncode})')
     return result
@@ -24,7 +29,12 @@ def refs(prefix):
 
 
 def main():
-    remote = os.environ['GITEA_SSH_URL']
+    remote = os.environ['GITEA_HTTPS_URL']
+    url = urlsplit(remote)
+    if (url.scheme != 'https' or not url.hostname or url.username is not None
+            or url.query or url.fragment or not os.environ.get('GITEA_USERNAME')
+            or not os.environ.get('GITEA_TOKEN')):
+        raise RuntimeError('Invalid Gitea HTTPS mirror configuration')
     git('fetch', '--quiet', '--no-tags', '--prune', remote,
         f'+refs/heads/*:{TARGET}*')
     source = refs(SOURCE)
@@ -56,6 +66,6 @@ def main():
 if __name__ == '__main__':
     try:
         main()
-    except (KeyError, RuntimeError, OSError) as error:
+    except (KeyError, RuntimeError, OSError, ValueError) as error:
         print(f'Gitea mirror failed: {error}', file=sys.stderr)
         sys.exit(1)
