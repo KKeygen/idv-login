@@ -1,0 +1,13 @@
+--- a/dlls/winemac.drv/cocoa_main.m
++++ b/dlls/winemac.drv/cocoa_main.m
+@@ -70,6 +70,10 @@
+     {
+         if (!NSApp)
+         {
++            /* macOS 26 SDK enables an AppKit display-synchronized event loop.
++             * Register the process-local preference before NSApp exists so
++             * standard pointer events are not limited by the display cadence. */
++            [[NSUserDefaults standardUserDefaults] registerDefaults:@{@"NSApplicationUpdateCycleEnabled": @NO}];
+             [WineApplication sharedApplication];
+             created_app = TRUE;
+         }

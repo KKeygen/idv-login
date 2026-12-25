@@ -303,4 +303,66 @@ main() {
     ok "感谢使用 idv-login！"
 }
 
-main
+# ── 独立安装 MetalSharp 原版运行时 ─────────────────────
+install_metalsharp_runtime() {
+    local archive="${1:-}" raw_path checksum app_name min_macos current_macos destination stage
+    trap - EXIT
+    [ "$EUID" -ne 0 ] || error "此安装模式请使用普通用户运行，无需 sudo"
+    check_arch
+    info "请从 MetalSharp Wine 17.0 官方发行页下载 ZIP："
+    echo "https://github.com/metalsharp/MetalSharp-Wine/releases/tag/v17.0"
+    echo "macOS 27 或以上：arm64；macOS 15–26：x86_64。"
+    if [ -z "$archive" ]; then
+        echo -ne "将下载的 ZIP 拖入终端，按回车： "
+        read -r raw_path
+        if [ -f "$raw_path" ]; then
+            archive="$raw_path"
+        else
+            archive=$(parse_path "$raw_path")
+            if [ ! -f "$archive" ]; then
+                # Finder 会转义空格和特殊字符，只解析路径，不执行输入。
+                archive=$(printf '%s' "$archive" | sed 's/\\\(.\)/\1/g')
+            fi
+        fi
+    fi
+    [ -f "$archive" ] || error "请选择已下载的官方 ZIP 文件"
+
+    # 固定 v17.0 的官方 GitHub release asset SHA256。
+    checksum=$(shasum -a 256 -- "$archive" | awk '{print $1}')
+    case "$checksum" in
+        58cf423adc02731d9ab285d2b47c30d16eb6826c834c2f0e4ba512dba08fe6a9)
+            app_name="MetalSharp-Wine.app"
+            min_macos=27
+            ;;
+        90d4d326346b6c9e8c1d094860b0e2b20d32c6ca48a918bf9761c71550833801)
+            app_name="MetalSharp-Wine-x86_64.app"
+            min_macos=15
+            ;;
+        *) error "SHA256 与官方 MetalSharp Wine 17.0 ZIP 不匹配，请重新下载" ;;
+    esac
+    current_macos=$(sw_vers -productVersion | cut -d. -f1)
+    [ "$current_macos" -ge "$min_macos" ] || error "此运行时要求 macOS $min_macos 或更新版本"
+    ok "官方 ZIP 的 SHA256 校验通过"
+
+    mkdir -p "$HOME/Applications"
+    destination="$HOME/Applications/$app_name"
+    [ ! -e "$destination" ] && [ ! -L "$destination" ] || error "已有运行时：$destination，请在访达确认"
+    stage=$(mktemp -d "$HOME/Applications/.metalsharp-install-XXXXXX")
+    EXTRACTED_DIR="$stage"
+    trap 'if [ -n "$EXTRACTED_DIR" ]; then rm -rf -- "$EXTRACTED_DIR"; fi' EXIT
+    info "正在解压并核验应用签名与公证"
+    ditto -x -k "$archive" "$stage" || error "解压失败"
+    [ -d "$stage/$app_name" ] || error "发行包内没有预期的 macOS 应用"
+    codesign --verify --deep --strict "$stage/$app_name" || error "应用代码签名无效"
+    spctl --assess --type execute "$stage/$app_name" || error "macOS 未接受该应用的签名或公证"
+    mv -n "$stage/$app_name" "$HOME/Applications/" || error "无法安装运行时"
+    [ ! -e "$stage/$app_name" ] || error "目标位置已有应用，未覆盖"
+    ok "原版运行时已安装到 $destination"
+    echo "请在 GUI 的 Wine 游戏导入向导选择该应用。"
+}
+
+if [ "${1:-}" = "--metalsharp-only" ]; then
+    install_metalsharp_runtime "${2:-}"
+else
+    main
+fi
