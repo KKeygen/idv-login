@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
-/* DXMT v0.80 ships two 132-entry Unix call tables. Only calls 72/73
+/* DXMT v0.80 ships two 132-entry Unix call tables and v0.81 has 146 entries. Only calls 72/73
  * (CreateMetalViewFromHWND / ReleaseMetalView) require the Wine 11.10
  * window compatibility adapter. Other calls retain their upstream implementation.
  * See DXMT src/winemetal/{winemetal_thunks.h,winemetal_thunks.c,unix/winemetal_unix.c}.
@@ -11,7 +11,12 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifndef CALL_COUNT
 #define CALL_COUNT 132
+#endif
+#if CALL_COUNT != 132 && CALL_COUNT != 146
+#error Unsupported DXMT call-table ABI
+#endif
 #define CREATE_VIEW 72
 #define RELEASE_VIEW 73
 #define STATUS_SUCCESS 0
@@ -86,14 +91,14 @@ __attribute__((constructor)) static void initialise_bridge(void)
     const unix_call *native, *wow64;
     if (!sibling_path(path, "winemetal-real.so") || !(backend = dlopen(path, RTLD_NOW | RTLD_LOCAL)))
     {
-        fprintf(stderr, "DXMT bridge: unable to load the original v0.80 Metal backend\n");
+        fprintf(stderr, "DXMT bridge: unable to load the pinned upstream Metal backend\n");
         abort();
     }
     native = dlsym(backend, "__wine_unix_call_funcs");
     wow64 = dlsym(backend, "__wine_unix_call_wow64_funcs");
     if (!native || !wow64 || native == __wine_unix_call_funcs || wow64 == __wine_unix_call_wow64_funcs)
     {
-        fprintf(stderr, "DXMT bridge: incompatible v0.80 call tables\n");
+        fprintf(stderr, "DXMT bridge: incompatible DXMT call tables\n");
         abort();
     }
     memcpy(__wine_unix_call_funcs, native, sizeof(__wine_unix_call_funcs));

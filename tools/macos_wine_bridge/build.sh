@@ -64,6 +64,9 @@ install_name_tool -change ntdll.so @rpath/ntdll.so -change win32u.so @rpath/win3
 clang -arch x86_64 -mmacosx-version-min=15.0 -dynamiclib -std=c11 -D_DARWIN_C_SOURCE \
     -fvisibility=hidden -Wall -Wextra -O2 -Wl,-install_name,@rpath/winemetal.so \
     -o "$work/winemetal.so" "$script_dir/winemetal_bridge.c"
+clang -arch x86_64 -mmacosx-version-min=15.0 -dynamiclib -std=c11 -D_DARWIN_C_SOURCE -DCALL_COUNT=146 \
+    -fvisibility=hidden -Wall -Wextra -O2 -Wl,-install_name,@rpath/winemetal.so \
+    -o "$work/winemetal-v0.81.so" "$script_dir/winemetal_bridge.c"
 nm -gU dlls/winemac.drv/winemac.so | grep dxmt_macdrv_create_view
 nm -gU dlls/winemac.drv/winemac.so | grep dxmt_macdrv_release_view
 nm -gU "$work/winemetal.so" | grep __wine_unix_call_funcs

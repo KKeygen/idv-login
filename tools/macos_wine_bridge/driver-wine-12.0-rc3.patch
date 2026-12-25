@@ -1,0 +1,66 @@
+--- a/dlls/winemac.drv/window.c
++++ b/dlls/winemac.drv/window.c
+@@ -2183,3 +2183,23 @@
+     pthread_mutex_init(&win_data_mutex, &attr);
+     pthread_mutexattr_destroy(&attr);
+ }
++
++/* DXMT v0.80/v0.81 window-view ABI, independent of macdrv_win_data. */
++extern void *macdrv_dxmt_create_view(void *window, void *device, void **layer);
++
++__attribute__((visibility("default")))
++void *dxmt_macdrv_create_view(HWND hwnd, void *device, void **layer)
++{
++    WineWindow *window;
++    if (!layer || !device) return NULL;
++    *layer = NULL;
++    window = macdrv_get_cocoa_window(hwnd, false);
++    if (!window) return NULL;
++    return macdrv_dxmt_create_view(window, device, layer);
++}
++
++__attribute__((visibility("default")))
++void dxmt_macdrv_release_view(void *view)
++{
++    if (view) macdrv_view_release_metal_view(view);
++}
+--- a/dlls/winemac.drv/cocoa_window.m
++++ b/dlls/winemac.drv/cocoa_window.m
+@@ -3998,3 +3998,37 @@
+             [[window contentView] clearMarkedText];
+     });
+ }
++
++/* DXMT supplies its own MTLDevice and manages the swapchain lifetime. The
++ * direct view follows the native content view's size, without reading
++ * macdrv_win_data or sharing a client's view with GDI surface flushes.
++ */
++void *macdrv_dxmt_create_view(void *w, void *d, void **out_layer)
++{
++    __block WineMetalView *view = nil;
++    __block CAMetalLayer *layer = nil;
++    @autoreleasepool
++    {
++        OnMainThread(^{
++            WineWindow *window = (WineWindow *)w;
++            WineContentView *parent = (WineContentView *)[window contentView];
++            if (!parent) return;
++            view = [[WineMetalView alloc] initWithFrame:[parent bounds] device:(id<MTLDevice>)d];
++            if (!view) return;
++            [view setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
++            [parent setAutoresizesSubviews:YES];
++            [parent addSubview:view positioned:NSWindowAbove relativeTo:nil];
++            layer = (CAMetalLayer *)[view layer];
++            if (!layer)
++            {
++                [view removeFromSuperview];
++                [view release];
++                view = nil;
++                return;
++            }
++            [window windowDidDrawContent];
++        });
++    }
++    *out_layer = layer;
++    return view;
++}
