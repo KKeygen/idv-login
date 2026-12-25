@@ -1,14 +1,16 @@
 # macOS Wine 游戏导入
 
-在游戏导入向导选择 Wine / CrossOver，选择游戏及版本，然后选择 Wine 容器目录、容器集合目录，或容器中的游戏目录。工具只针对该游戏已知的 EXE 文件名搜索已有安装。选择结果、已有运行时并确认即可登记。默认支持标准 Wine.app 布局及 CrossOver.app，定制 Wine 应用也可以通过文件选择器选择。
+在游戏导入向导选择 Wine / CrossOver，选择游戏及版本，然后选择 Wine 容器目录、容器集合目录，或容器中的游戏目录。工具只针对该游戏已知的 EXE 文件名搜索已有安装。选择结果、已有运行时并确认即可登记。默认支持标准 Wine.app、CrossOver.app 及 MetalSharp-Wine.app 布局。其他兼容 Wine 应用可以通过文件选择器选择。
 
-导入后沿用原有安装实例、游戏列表及启动按钮。启动时使用用户所选的原 Wine 容器和运行时，CrossOver 使用其自身命令行入口。游戏安装、容器配置、系统安全设置均不需要迁移。若导入的游戏版本已经登记在其他路径，先在游戏管理中移除旧记录，再确认导入。
+导入后沿用原有安装实例、游戏列表及启动按钮。启动时使用用户所选的原 Wine 容器和运行时，CrossOver 使用其自身命令行入口。运行时应与所选容器匹配。MetalSharp ARM64/FEX 使用签名的原版 app 和适配的 Wine 容器；建议在专用容器完成实测后再使用既有游戏安装。若导入的游戏版本已经登记在其他路径，先在游戏管理中移除旧记录，再确认导入。
 
 当前阶段支持已有游戏的文件发现、记录及正常启动。Windows 下载核心的 Wine 化、新游戏安装、更新、修复及 Wine 驱动的独立构建仍需另行完成兼容性验证。
 
 ## 自带运行时与发行签名
 
 应用形式的发行包可以将已构建的 Wine 应用放在主应用的 `Contents/Helpers/` 下（兼容早期 `Contents/Resources/Runtime/` 布局）。导入向导会检测该目录。Qt/Python 主程序和自带运行时应一起打包，以免用户为两个独立下载的应用分别进行首次信任操作。
+
+MetalSharp-Wine 17.0 的 ARM64/FEX 与 x86_64 上游原版应用可以识别并调用其 `Contents/MacOS/wine` 入口，保留原签名。ARM64 默认使用 Mullion，其他渲染后端可通过 [上游游戏设置](https://github.com/metalsharp/MetalSharp-Wine/blob/v17.0/docs/USAGE.md) 选择。
 
 目前发布流程使用 PyInstaller 的单文件模式，自带运行时版还需要专门的 app bundle 构建。Wine 11.10 + DXMT 0.80 / 0.81 的独立 Metal 窗口兼容组件已在 `tools/macos_wine_bridge/` 提供开源构建和运行时打包流程。实际渲染验收后才能作为默认发行运行时。版本比较及测试顺序见 [macOS Wine 兼容性评估](macOS-wine-compatibility.md)。Wine 和 DXMT 0.81 为 LGPL，DXMT 0.80 为 MIT。
 

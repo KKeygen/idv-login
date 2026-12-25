@@ -11,6 +11,7 @@ SETTING = "macos_wine"
 _BUNDLE_LAYOUTS = (
     ("crossover", "Contents/SharedSupport/CrossOver/bin/wine"),
     ("wine", "Contents/Resources/wine/bin/wine"),
+    ("wine", "Contents/MacOS/wine"),
 )
 _DEFAULT_BOTTLES = Path.home() / "Library/Application Support/CrossOver/Bottles"
 
@@ -59,7 +60,7 @@ def _runtime(app):
     for kind, relative in _BUNDLE_LAYOUTS:
         launch = app / relative
         if launch.is_file() and os.access(launch, os.X_OK):
-            result = {"provider": kind, "app": str(app)}
+            result = {"provider": kind, "app": str(app), "launcher_relative": relative}
             contents = _bundle_contents()
             if contents and app.parent in (contents / "Helpers", contents / "Resources" / "Runtime"):
                 result["bundle_relative"] = app.relative_to(contents).as_posix()
@@ -81,6 +82,7 @@ def installed_runtimes():
         if base.is_dir():
             paths.extend(sorted(base.glob("Wine*.app")))
             paths.extend(sorted(base.glob("CrossOver*.app")))
+            paths.extend(sorted(base.glob("MetalSharp-Wine*.app")))
     answer = []
     for path in paths:
         try:
@@ -201,8 +203,7 @@ def launch(installation):
         {"path": installation.path, "prefix": runtime["prefix"], "provider": runtime["provider"]},
         runtime,
     )
-    relative = dict(_BUNDLE_LAYOUTS)[app["provider"]]
-    command = [str(Path(app["app"]) / relative)]
+    command = [str(Path(app["app"]) / app["launcher_relative"])]
     env = os.environ.copy()
     if app["provider"] == "crossover":
         # Use the installed CrossOver's own bottle launcher.
