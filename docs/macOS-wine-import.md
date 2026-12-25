@@ -4,6 +4,18 @@
 
 导入后沿用原有安装实例、游戏列表及启动按钮。启动时使用用户所选的原 Wine 容器和运行时，CrossOver 使用其自身命令行入口。运行时应与所选容器匹配。MetalSharp ARM64/FEX 使用签名的原版 app 和适配的 Wine 容器；建议在专用容器完成实测后再使用既有游戏安装。若导入的游戏版本已经登记在其他路径，先在游戏管理中移除旧记录，再确认导入。
 
+## 常见 Wine 安装布局
+
+选择 Wine 容器、容器所在目录或游戏目录，向导按 `system.reg` 和 `drive_c` 识别嵌套 prefix，匹配对应游戏已知的 EXE 文件名。导入只在本应用内部登记原路径、容器和运行时，无需复制游戏或改写原管理工具的记录、注册表、组件或签名。
+
+- WineHQ、CrossOver、MetalSharp 的应用包及标准 Wine CLI 安装目录可被发现。CrossOver 容器由 CrossOver 原生 bottle 命令启动。
+- Whisky（包括 frankea 版本）、PlayOnMac 与 Heroic 已下载的兼容 Wine 运行时目录也可被发现，其他可移植运行时可手动选择含 `bin/wine` 或 `bin/wine64` 及 `bin/wineserver` 的目录。
+- Sikarugir、Kegworks、Wineskin 和使用相同包装布局的 Porting Kit 可以从包含 `Contents/SharedSupport/prefix` 或旧 `Contents/Resources` 的应用包发现 prefix，并优先提供其内嵌 Wine。位于 prefix 内的游戏可直接选择其游戏目录。
+
+上述管理工具的路径识别依据是可读目录结构。除 CrossOver 已有原生 bottle 路径外，嵌入/可移植 Wine 通过其本身的 CLI 启动。各管理工具的额外启动参数、游戏专用环境和实际渲染仍需对应运行时实测。对于非标准布局，用户可以选对应的容器和运行时目录，无需新增专用渠道。
+
+参考：[Whisky 运行时布局](https://github.com/Whisky-App/Whisky/blob/main/WhiskyKit/Sources/WhiskyKit/WhiskyWine/WhiskyWineInstaller.swift)、[Heroic macOS Wine 识别](https://github.com/Heroic-Games-Launcher/HeroicGamesLauncher/blob/main/src/backend/utils/compatibility_layers.ts)、[Sikarugir](https://github.com/Sikarugir-App/Sikarugir)、[Wineskin](https://github.com/The-Wineskin-Project/wineskin-source)。
+
 当前阶段支持已有游戏的文件发现、记录及正常启动。Windows 下载核心的 Wine 化、新游戏安装、更新、修复及 Wine 驱动的独立构建仍需另行完成兼容性验证。
 
 ## 自带运行时与发行签名

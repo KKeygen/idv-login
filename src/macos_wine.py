@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Discover an existing Wine installation without modifying its prefix."""
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path, PureWindowsPath
@@ -11,9 +12,20 @@ SETTING = "macos_wine"
 _BUNDLE_LAYOUTS = (
     ("crossover", "Contents/SharedSupport/CrossOver/bin/wine"),
     ("wine", "Contents/Resources/wine/bin/wine"),
+    ("wine", "Contents/Resources/wine/bin/wine64"),
     ("wine", "Contents/MacOS/wine"),
+    ("wine", "Contents/SharedSupport/wine/bin/wine"),
+    ("wine", "Contents/SharedSupport/wine/bin/wine64"),
+    ("wine", "Contents/Frameworks/wswine.bundle/bin/wine"),
+    ("wine", "Contents/Frameworks/wswine.bundle/bin/wine64"),
 )
 _DEFAULT_BOTTLES = Path.home() / "Library/Application Support/CrossOver/Bottles"
+_WRAPPER_PREFIXES = ("Contents/SharedSupport/prefix", "Contents/Resources", "Contents")
+_WHISKY_IDS = ("com.isaacmarovitz.Whisky", "com.franke.Whisky")
+
+
+def _is_prefix(path):
+    return (path / "drive_c").is_dir() and (path / "system.reg").is_file()
 
 
 def _directory_picker(task_id, kind="pick-directory"):
@@ -28,7 +40,7 @@ def _directory_picker(task_id, kind="pick-directory"):
 
 def _prefix_at(path):
     for parent in (path, *path.parents):
-        if (parent / "drive_c").is_dir() and (parent / "system.reg").is_file():
+        if _is_prefix(parent):
             return parent
     return None
 
@@ -36,11 +48,31 @@ def _prefix_at(path):
 def _prefixes(root):
     prefix = _prefix_at(root)
     if prefix:
-        return [(prefix, root if root.is_relative_to(prefix / "drive_c") else prefix / "drive_c")]
-    # A bottle collection has immediate child prefixes; avoid searching unrelated files.
-    return [(child, child / "drive_c") for child in root.iterdir()
-            if not child.is_symlink() and child.is_dir()
-            and (child / "drive_c").is_dir() and (child / "system.reg").is_file()]
+        drive = (prefix / "drive_c").resolve()
+        return [(prefix, root if root.is_relative_to(drive) else drive)]
+    # Discover nested bottle collections and embedded wrapper prefixes without
+    # following symlinks or traversing an unrelated app bundle's resources.
+    found = {}
+    for directory, folders, _ in os.walk(root, followlinks=False):
+        path = Path(directory)
+        if _is_prefix(path):
+            prefix = path.resolve()
+            drive = (prefix / "drive_c").resolve()
+            found.setdefault(drive, (prefix, drive))
+            folders.clear()
+            continue
+        if path.suffix.casefold() == ".app":
+            for relative in _WRAPPER_PREFIXES:
+                candidate = path / relative
+                if _is_prefix(candidate):
+                    prefix = candidate.resolve()
+                    if prefix.is_relative_to(path.resolve()):
+                        drive = (prefix / "drive_c").resolve()
+                        found.setdefault(drive, (prefix, drive))
+            folders.clear()
+            continue
+        folders[:] = [name for name in folders if not (path / name).is_symlink()]
+    return list(found.values())
 
 
 def _bundle_contents():
@@ -55,21 +87,27 @@ def _bundle_contents():
 
 def _runtime(app):
     app = Path(app).resolve(strict=True)
-    if app.suffix.casefold() != ".app" or not (app / "Contents/Info.plist").is_file():
-        raise ValueError("请选择现有 Wine 或 CrossOver 应用")
-    for kind, relative in _BUNDLE_LAYOUTS:
+    if (app / "Contents/Info.plist").is_file():
+        layouts = _BUNDLE_LAYOUTS
+    elif app.suffix.casefold() == ".app":
+        raise ValueError("所选应用不是有效的 macOS 应用包")
+    else:
+        if not (app / "bin/wineserver").is_file():
+            raise ValueError("请选择 Wine 应用或包含 bin/wineserver 的运行时目录")
+        layouts = (("wine", "bin/wine"), ("wine", "bin/wine64"))
+    for kind, relative in layouts:
         launch = app / relative
         if launch.is_file() and os.access(launch, os.X_OK):
             result = {"provider": kind, "app": str(app), "launcher_relative": relative}
             contents = _bundle_contents()
-            if contents and app.parent in (contents / "Helpers", contents / "Resources" / "Runtime"):
+            if contents and app.suffix.casefold() == ".app" and app.parent in (contents / "Helpers", contents / "Resources" / "Runtime"):
                 result["bundle_relative"] = app.relative_to(contents).as_posix()
             return result
-    raise ValueError("所选应用中没有可用的 Wine 启动程序")
+    raise ValueError("所选应用或运行时目录中没有可用的 Wine 启动程序")
 
 
-def installed_runtimes():
-    paths = []
+def installed_runtimes(extra=()):
+    paths = list(extra)
     # Standard app locations and a runtime supplied alongside the application.
     bases = [Path("/Applications"), Path.home() / "Applications"]
     if getattr(sys, "frozen", False):
@@ -80,18 +118,53 @@ def installed_runtimes():
             bases[:0] = [contents / "Helpers", contents / "Resources" / "Runtime"]
     for base in bases:
         if base.is_dir():
-            paths.extend(sorted(base.glob("Wine*.app")))
-            paths.extend(sorted(base.glob("CrossOver*.app")))
-            paths.extend(sorted(base.glob("MetalSharp-Wine*.app")))
-    answer = []
+            paths.extend(sorted(base.glob("*.app")))
+            paths.extend(sorted(base.glob("MetalSharp*.app/Contents/Resources/MetalSharp-Wine*.app")))
+    support = Path.home() / "Library/Application Support"
+    paths.extend(support / identifier / "Libraries/Wine" for identifier in _WHISKY_IDS)
+    paths.append(support / "Whisky/Libraries/Wine")
+    paths.extend((Path.home() / "Library/PlayOnMac/wine").glob("*/*"))
+    paths.extend((support / "heroic/tools/wine").glob("*"))
+    paths.extend((support / "heroic/tools/game-porting-toolkit").glob("*"))
+    for name in ("wine", "wine64"):
+        executable = shutil.which(name)
+        if executable:
+            paths.append(Path(executable).resolve().parent.parent)
+    paths.extend(Path(prefix) for prefix in ("/opt/homebrew", "/usr/local", "/opt/local"))
+    answer, seen = [], set()
     for path in paths:
         try:
             item = _runtime(path)
+            runtime_root = Path(item["app"])
+            executable = (runtime_root / item["launcher_relative"]).resolve()
+            # Distinct app wrappers may share an executable via symlinks, but
+            # their container-specific location still matters.
+            identity = runtime_root if (runtime_root / "Contents/Info.plist").is_file() else executable
         except (OSError, ValueError):
             continue
-        if item not in answer:
+        if identity not in seen:
+            seen.add(identity)
             answer.append(item)
     return answer
+
+
+def _associated_runtime(prefix):
+    # A wrapper carries its own engine. Whisky stores its engine outside the bottle.
+    for parent in prefix.parents:
+        if parent.suffix.casefold() == ".app":
+            try:
+                return _runtime(parent)["app"]
+            except (OSError, ValueError):
+                break
+    support = Path.home() / "Library/Application Support"
+    containers = Path.home() / "Library/Containers"
+    for identifier in _WHISKY_IDS:
+        if (prefix.is_relative_to(containers / identifier) or prefix.is_relative_to(support / identifier)):
+            try:
+                return _runtime(support / identifier / "Libraries/Wine")["app"]
+            except (OSError, ValueError):
+                return None
+    return None
 
 
 def _game_names(game, distribution):
@@ -123,6 +196,7 @@ def scan(manager, picker_id, game_id, distribution):
         if not search.resolve().is_relative_to(drive):
             continue
         provider = "crossover" if (prefix / "cxbottle.conf").is_file() or prefix.parent == _DEFAULT_BOTTLES else "wine"
+        preferred_runtime = _associated_runtime(prefix) if provider == "wine" else None
         for directory, folders, files in os.walk(search, followlinks=False):
             folders[:] = [name for name in folders if not (Path(directory) / name).is_symlink()
                           and not (Path(directory) == drive and name.casefold() == "windows")]
@@ -135,10 +209,12 @@ def scan(manager, picker_id, game_id, distribution):
                 exe = path.resolve()
                 if exe.is_relative_to(drive):
                     candidates.append({"path": str(exe), "prefix": str(prefix),
-                                       "provider": provider, "bottle": prefix.name})
+                                       "provider": provider, "bottle": prefix.name,
+                                       "preferred_runtime": preferred_runtime})
+    preferred = (Path(c["preferred_runtime"]) for c in candidates if c["preferred_runtime"])
     return {"game_id": game_id, "distribution_id": distribution,
             "candidates": sorted(candidates, key=lambda x: x["path"]),
-            "runtimes": installed_runtimes()}
+            "runtimes": installed_runtimes(preferred)}
 
 
 def _validate_candidate(candidate, runtime):
@@ -173,7 +249,11 @@ def import_candidate(manager, scan_id, candidate_index, runtime_index, runtime_p
         raise ValueError("请选择游戏")
     candidate = result["candidates"][candidate_index]
     if runtime_picker_id:
-        runtime = _runtime(_directory_picker(runtime_picker_id, "pick-executable"))
+        picked = NativeTaskRegistry.get(runtime_picker_id)
+        kind = picked.get("kind") if picked else None
+        if kind not in ("pick-executable", "pick-directory"):
+            raise ValueError("请选择 Wine 应用或运行时目录")
+        runtime = _runtime(_directory_picker(runtime_picker_id, kind))
     else:
         if runtime_index < 0 or runtime_index >= len(result["runtimes"]):
             raise ValueError("请选择 Wine 运行时")
@@ -212,5 +292,6 @@ def launch(installation):
         env["CX_BOTTLE_PATH"] = str(prefix.parent)
     else:
         env["WINEPREFIX"] = str(prefix)
+        env["PATH"] = str(Path(command[0]).parent) + os.pathsep + env.get("PATH", "")
         command.append(str(path))
     subprocess.Popen(command, cwd=str(path.parent), env=env, shell=False)
