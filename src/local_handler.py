@@ -175,6 +175,7 @@ class LocalRequestHandler:
             "/_idv-login/native/import-control": self._native_import_control,
             "/_idv-login/native/download-control": self._native_download_control,
             "/_idv-login/fever-bridge": self._fever_bridge_setting,
+            "/_idv-login/game-high-dpi": self._game_high_dpi,
 
         }
 
@@ -1969,6 +1970,40 @@ class LocalRequestHandler:
             "action": action,
             "phase": phase,
         })
+
+    def _game_high_dpi(self, args, body, method):
+        if method not in ("GET", "POST"):
+            return self._json_response(405, {"success": False, "error": "请求方法不支持"})
+        payload = args if method == "GET" else body
+        if not isinstance(payload, dict):
+            return self._json_response(400, {"success": False, "error": "设置参数无效"})
+        try:
+            game_id = payload.get("game_id")
+            installation_id = payload.get("installation_id", "")
+            if not isinstance(game_id, str) or not game_id or not isinstance(installation_id, str):
+                raise ValueError("游戏或安装标识无效")
+            raw_distribution = payload.get("distribution_id", -1)
+            if type(raw_distribution) not in (str, int):
+                raise ValueError("游戏分发标识无效")
+            distribution_id = int(raw_distribution)
+            if method == "POST":
+                data = self.game_helper.set_game_high_dpi(
+                    game_id, payload.get("enabled"), installation_id, distribution_id
+                )
+            else:
+                data = self.game_helper.get_game_high_dpi(
+                    game_id, installation_id, distribution_id
+                )
+            return self._json_response(200, {"success": True, **data})
+        except (ValueError, TypeError):
+            return self._json_response(400, {
+                "success": False, "error": "高 DPI 设置参数无效或当前安装未开放，请刷新后重试",
+            })
+        except Exception:
+            safe_exception(self.logger, "读取或保存高 DPI 设置失败")
+            return self._json_response(500, {
+                "success": False, "error": "高 DPI 设置未确认保存，请重新读取后重试",
+            })
 
     def _fever_bridge_setting(self, args, body, method):
         payload = body or args or {}

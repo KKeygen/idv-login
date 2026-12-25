@@ -21,6 +21,10 @@ import os
 
 script_dir = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(script_dir)
+if __name__ == "__main__" and sys.argv[1:] == ["--shell-execute-game"]:
+    from windows_game_launch import shell_execute_worker
+    raise SystemExit(shell_execute_worker())
+
 from crash_recording import enable_crash_recording
 
 NATIVE_CRASH_LOG_PATH = enable_crash_recording()

@@ -483,6 +483,18 @@ class CloudRes:
     def is_update_critical(self):
         return self.local_data.get('critical_update', False)
     
+    def get_high_dpi_policy(self, short_game_id):
+        """Read launch permission only from the verified, maintained cloud list."""
+        for feature in self.local_data.get("feature_game_short_ids", []):
+            if not isinstance(feature, dict) or not cmp_game_id(
+                feature.get("game_id"), short_game_id
+            ):
+                continue
+            supported = feature.get("high_dpi_supported") is True
+            default = feature.get("high_dpi_default", True) is True
+            return {"supported": supported, "default": supported and default}
+        return {"supported": False, "default": False}
+
     def get_start_argument(self,shortGameId):
         features = self.get_feature_by_game_id(shortGameId)
         if not features:

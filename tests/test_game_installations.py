@@ -50,6 +50,7 @@ cloud_res.CloudRes = type(
     {
         "is_convert_to_normal": lambda self, game_id: False,
         "get_start_argument": lambda self, game_id: "",
+        "get_high_dpi_policy": lambda self, game_id: {"supported": False, "default": False},
         "get_download_distributions": lambda self, game_id: [],
         "has_manual_game_feature": lambda self, game_id: False,
         "is_fever_managed_game": lambda self, game_id, distribution_id=-1: False,
