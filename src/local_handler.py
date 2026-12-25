@@ -135,6 +135,8 @@ class LocalRequestHandler:
             "/_idv-login/launcher-status": self._launcher_status,
             "/_idv-login/launcher-locate": self._launcher_locate,
             "/_idv-login/launcher-import-state": self._launcher_import_state,
+            "/_idv-login/launcher-scan-wine": self._launcher_scan_wine,
+            "/_idv-login/launcher-import-wine": self._launcher_import_wine,
             "/_idv-login/launcher-install": self._launcher_install,
             "/_idv-login/launcher-update": self._launcher_update,
             "/_idv-login/launcher-update-info": self._launcher_update_info,
@@ -1497,6 +1499,51 @@ class LocalRequestHandler:
         except Exception as e:
             safe_exception(self.logger, "获取更新信息失败")
             return self._json_response(500, {"success": False, "error": str(e)})
+
+    def _launcher_scan_wine(self, args, body, method):
+        if sys.platform != "darwin" or method != "POST":
+            return self._json_response(405, {"success": False, "error": "仅支持 macOS Wine 导入"})
+        import threading
+        from nativebridge import NativeTaskRegistry
+        from macos_wine import scan
+        payload = body or {}
+        game_id = str(payload.get("game_id") or "")
+        if not game_id:
+            return self._json_response(400, {"success": False, "error": "请选择游戏"})
+        try:
+            distribution = int(payload.get("distribution_id", -1))
+        except (TypeError, ValueError):
+            return self._json_response(400, {"success": False, "error": "游戏版本无效"})
+        picker_id = str(payload.get("picker_task_id") or "")
+        task_id = NativeTaskRegistry.create("wine-scan")
+
+        def work():
+            try:
+                result = scan(self.game_helper, picker_id, game_id, distribution)
+                NativeTaskRegistry.finish(task_id, success=True, **result)
+            except (OSError, ValueError) as error:
+                NativeTaskRegistry.finish(task_id, success=False, error=str(error))
+            except Exception:
+                safe_exception(self.logger, "扫描 Wine 游戏失败")
+                NativeTaskRegistry.finish(task_id, success=False, error="扫描 Wine 游戏失败")
+
+        threading.Thread(target=work, daemon=True, name="wine-game-scan").start()
+        return self._json_response(202, {"success": True, "task_id": task_id, "status": "pending"})
+
+    def _launcher_import_wine(self, args, body, method):
+        if sys.platform != "darwin" or method != "POST":
+            return self._json_response(405, {"success": False, "error": "仅支持 macOS Wine 导入"})
+        from macos_wine import import_candidate
+        payload = body or {}
+        try:
+            result = import_candidate(
+                self.game_helper, str(payload.get("scan_task_id") or ""),
+                int(payload.get("candidate_index", -1)), int(payload.get("runtime_index", -1)),
+                str(payload.get("runtime_picker_task_id") or ""),
+            )
+            return self._json_response(200, {"success": True, **result})
+        except (ValueError, TypeError, OSError, KeyError) as error:
+            return self._json_response(400, {"success": False, "error": str(error)})
 
     def _launcher_import_state(self, args, body, method):
         from game_import import import_state

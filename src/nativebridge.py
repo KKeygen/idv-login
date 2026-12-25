@@ -202,6 +202,7 @@ def capabilities() -> dict:
         "download_pause_resume": True,
         "import_tasks_v1": True,
         "fever_update_modes_v1": sys.platform == "win32",
+        "macos_wine_import_v1": sys.platform == "darwin",
         "platform": sys.platform,
     }
 
