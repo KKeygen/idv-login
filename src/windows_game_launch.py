@@ -27,7 +27,10 @@ def shell_execute_with_environment(game_path, arguments, directory, environment)
     if getattr(sys, "frozen", False):
         command = [os.path.abspath(sys.executable), "--shell-execute-game"]
     else:
-        command = [sys.executable, "-B", str(Path(__file__).resolve())]
+        executable = Path(sys.executable)
+        if executable.name.lower() == "pythonw.exe":
+            executable = executable.with_name("python.exe")
+        command = [str(executable), "-B", str(Path(__file__).resolve())]
     payload = json.dumps({"path": game_path, "arguments": arguments, "directory": directory})
     result = subprocess.run(
         command, input=payload.encode("utf-8"), env=environment,
@@ -69,15 +72,43 @@ def _shell_execute(game_path, arguments, directory):
         raise ctypes.WinError(ctypes.get_last_error())
 
 
+def _read_worker_payload():
+    if sys.stdin is not None:
+        return sys.stdin.buffer.read()
+
+    # A frozen GUI entry point may leave sys.stdin unset even with a pipe.
+    import msvcrt
+    from ctypes import wintypes
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    get_handle = kernel32.GetStdHandle
+    get_handle.argtypes = [wintypes.DWORD]
+    get_handle.restype = wintypes.HANDLE
+    handle = get_handle(-10)  # STD_INPUT_HANDLE
+    if handle in (None, ctypes.c_void_p(-1).value):
+        raise OSError("ShellExecuteEx 辅助进程缺少输入管道")
+    descriptor = msvcrt.open_osfhandle(handle, os.O_RDONLY | os.O_BINARY)
+    with os.fdopen(descriptor, "rb") as pipe:
+        return pipe.read()
+
+
 def shell_execute_worker():
     if sys.platform != "win32":
         return 1
     try:
-        payload = json.loads(sys.stdin.buffer.read().decode("utf-8"))
+        payload = json.loads(_read_worker_payload().decode("utf-8"))
         game_path, arguments, directory = (payload[k] for k in ("path", "arguments", "directory"))
         if not all(isinstance(value, str) for value in (game_path, arguments, directory)):
             return 1
-        _shell_execute(game_path, arguments, directory)
+        ole32 = ctypes.WinDLL("ole32")
+        initialize = ole32.CoInitializeEx
+        initialize.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+        initialize.restype = ctypes.c_long
+        if initialize(None, 2) < 0:  # COINIT_APARTMENTTHREADED
+            raise OSError("ShellExecuteEx 辅助进程 COM 初始化失败")
+        try:
+            _shell_execute(game_path, arguments, directory)
+        finally:
+            ole32.CoUninitialize()
     except Exception:
         return 1
     return 0
