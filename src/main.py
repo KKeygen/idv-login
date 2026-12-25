@@ -1112,6 +1112,7 @@ def setup_network_proxy(proxy_port):
 
     game_helper = GameManager()
     app_state.channels_helper.game_helper = game_helper
+    CloudRes().set_high_dpi_defaults_handler(game_helper.initialize_high_dpi_defaults)
     login_style = 2 if sys.platform == "darwin" else 1
     qrcode_app_channel_provider = CloudRes().get_qrcode_app_channel
     allowed_login_keys = frozenset({
@@ -1239,6 +1240,7 @@ def setup_network_proxy(proxy_port):
             return
         via = "信号" if from_signal else "快捷方式"
         logger.info(f"通过{via}启动游戏: {game.get_installation_display_name(installation_id)}")
+        game_helper.initialize_high_dpi_defaults()
         game.start(installation_id)
 
     # Start the URI listener so that new --uri invocations signal this instance
@@ -1297,6 +1299,7 @@ def setup_network_proxy(proxy_port):
                 logger.info(f"同时启动自启游戏: {names}")
             else:
                 logger.info(f"进程代理模式，启动自启游戏: {names}")
+            game_helper.initialize_high_dpi_defaults()
             for game, installation_id in launch_plan:
                 game.start(installation_id)
         elif proxy_mode == "global":

@@ -856,6 +856,7 @@ class LocalRequestHandler:
             if not path:
                 return self._json_response(200, {"success": False, "error": "游戏路径未设置"})
             if game:
+                self.game_helper.initialize_high_dpi_defaults()
                 if not game.start(installation.installation_id):
                     return self._json_response(200, {
                         "success": False,
@@ -1997,7 +1998,7 @@ class LocalRequestHandler:
             return self._json_response(200, {"success": True, **data})
         except (ValueError, TypeError):
             return self._json_response(400, {
-                "success": False, "error": "高 DPI 设置参数无效或当前安装未开放，请刷新后重试",
+                "success": False, "error": "高 DPI 设置参数或安装记录无效，请刷新后重试",
             })
         except Exception:
             safe_exception(self.logger, "读取或保存高 DPI 设置失败")

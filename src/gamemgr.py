@@ -884,11 +884,10 @@ class Game:
         )
 
     def high_dpi_state(self, installation: GameInstallation) -> dict:
-        policy = CloudRes().get_high_dpi_policy(getShortGameId(self.game_id))
-        configurable = sys.platform == "win32" and policy["supported"]
-        enabled = installation.settings.get("high_dpi")
-        if type(enabled) is not bool:
-            enabled = policy["default"]
+        configurable = sys.platform == "win32" and bool(
+            installation.path and os.path.isfile(installation.path)
+        )
+        enabled = installation.settings.get("high_dpi") is True
         return {"configurable": configurable, "enabled": configurable and enabled}
 
     def start(self, installation_id: str = ""):
@@ -1804,6 +1803,7 @@ class GameManager:
         self._save_lock = threading.RLock()
         self._fever_import_thread = None
         self._load_games()
+        self.initialize_high_dpi_defaults()
 
     def _load_games(self):
         """从缓存中加载游戏设置"""
@@ -1846,10 +1846,39 @@ class GameManager:
             # 初始化空数据以恢复
             genv.set(self.GAMES_CACHE_KEY, {}, cached=True)
 
+    def _pending_high_dpi_defaults(self):
+        if sys.platform != "win32":
+            return []
+        default_games = CloudRes().get_high_dpi_default_game_ids()
+        return [
+            installation
+            for game in self.games.values()
+            if getShortGameId(game.game_id) in default_games
+            for installation in game.installations.values()
+            if "high_dpi" not in installation.settings
+            and installation.path and os.path.isfile(installation.path)
+        ]
+
+    def initialize_high_dpi_defaults(self):
+        """Persist an initial choice once, without replacing an existing setting."""
+        with self._save_lock:
+            if not self._pending_high_dpi_defaults():
+                return 0
+            try:
+                return self._save_games(require_saved=True)
+            except Exception:
+                safe_exception(self.logger, "初始化高 DPI 默认设置失败，将在下次保存时重试")
+                return 0
+
     def _save_games(self, *, require_saved=False):
         """保存游戏设置到缓存"""
         with self._save_lock:
+            initialized = []
             try:
+                for installation in self._pending_high_dpi_defaults():
+                    initialized.append((installation, installation.settings, installation.updated_at))
+                    installation.settings = {**installation.settings, "high_dpi": True}
+                    installation.updated_at = int(time.time())
                 game_settings = {game_id: game.to_dict() for game_id, game in self.games.items()}
                 installation_settings = {
                     game_id: game.to_installation_state()
@@ -1859,12 +1888,17 @@ class GameManager:
                     self.GAMES_CACHE_KEY: game_settings,
                     self.INSTALLATIONS_CACHE_KEY: installation_settings,
                 })
-                if saved is False and require_saved:
+                if saved is False and (require_saved or initialized):
                     raise OSError("无法保存游戏配置")
+                return len(initialized)
             except Exception:
+                for installation, settings, updated_at in initialized:
+                    installation.settings = settings
+                    installation.updated_at = updated_at
                 if require_saved:
                     raise
                 safe_exception(self.logger, "保存游戏设置失败")
+                return 0
 
     def save_account_switching(self, settings, choices):
         """Game owns its list; global preferences and game choices commit together."""
@@ -2204,7 +2238,7 @@ class GameManager:
             game_id, installation_id, distribution_id
         )
         if not game.high_dpi_state(installation)["configurable"]:
-            raise ValueError("当前游戏或平台未开放高 DPI 设置")
+            raise ValueError("当前平台或安装记录不支持高 DPI 设置")
         previous_settings = dict(installation.settings)
         previous_updated = installation.updated_at
         try:
