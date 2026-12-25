@@ -8,9 +8,9 @@
 
 ## 自带运行时与发行签名
 
-应用形式的发行包可以将已构建的 Wine 应用放在主应用的 `Contents/Resources/Runtime/` 下。导入向导会检测该目录。Qt/Python 主程序和自带运行时应一起打包，以免用户为两个独立下载的应用分别进行首次信任操作。
+应用形式的发行包可以将已构建的 Wine 应用放在主应用的 `Contents/Helpers/` 下（兼容早期 `Contents/Resources/Runtime/` 布局）。导入向导会检测该目录。Qt/Python 主程序和自带运行时应一起打包，以免用户为两个独立下载的应用分别进行首次信任操作。
 
-目前发布流程使用 PyInstaller 的单文件模式，自带运行时版还需要专门的 app bundle 构建。现有 Wine 11.10 + DXMT 0.80 定制驱动包含独立 Metal 窗口适配组件，发布前必须找回对应源码或采用可重建的兼容实现，完整保存版本、补丁、源码、构建参数及适用许可证。Wine 和 DXMT 0.81 为 LGPL，DXMT 0.80 为 MIT。
+目前发布流程使用 PyInstaller 的单文件模式，自带运行时版还需要专门的 app bundle 构建。Wine 11.10 + DXMT 0.80 的独立 Metal 窗口兼容组件已在 `tools/macos_wine_bridge/` 提供开源构建和运行时打包流程。实际渲染验收后才能作为默认发行运行时。Wine 和 DXMT 0.81 为 LGPL，DXMT 0.80 为 MIT。
 
 开发者本地 ad-hoc 签名无法代替 Developer ID 签名与公证，也不能保证下载者在各 macOS 版本的信任提示行为一致。发布完整 runtime 前须在干净 macOS 环境核验首次启动及内嵌可执行组件的实际提示次数。未有该项验收结果时继续使用用户已有运行时。
 

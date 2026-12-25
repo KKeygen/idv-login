@@ -42,6 +42,16 @@ def _prefixes(root):
             and (child / "drive_c").is_dir() and (child / "system.reg").is_file()]
 
 
+def _bundle_contents():
+    if not getattr(sys, "frozen", False):
+        return None
+    executable = Path(sys.executable).resolve()
+    contents = executable.parent.parent
+    if executable.parent.name == "MacOS" and contents.name == "Contents" and contents.parent.suffix == ".app":
+        return contents
+    return None
+
+
 def _runtime(app):
     app = Path(app).resolve(strict=True)
     if app.suffix.casefold() != ".app" or not (app / "Contents/Info.plist").is_file():
@@ -49,7 +59,11 @@ def _runtime(app):
     for kind, relative in _BUNDLE_LAYOUTS:
         launch = app / relative
         if launch.is_file() and os.access(launch, os.X_OK):
-            return {"provider": kind, "app": str(app)}
+            result = {"provider": kind, "app": str(app)}
+            contents = _bundle_contents()
+            if contents and app.parent in (contents / "Helpers", contents / "Resources" / "Runtime"):
+                result["bundle_relative"] = app.relative_to(contents).as_posix()
+            return result
     raise ValueError("所选应用中没有可用的 Wine 启动程序")
 
 
@@ -59,7 +73,10 @@ def installed_runtimes():
     bases = [Path("/Applications"), Path.home() / "Applications"]
     if getattr(sys, "frozen", False):
         executable = Path(sys.executable).resolve()
-        bases.extend([executable.parent, executable.parent.parent / "Resources" / "Runtime"])
+        bases.append(executable.parent)
+        contents = _bundle_contents()
+        if contents:
+            bases[:0] = [contents / "Helpers", contents / "Resources" / "Runtime"]
     for base in bases:
         if base.is_dir():
             paths.extend(sorted(base.glob("Wine*.app")))
@@ -129,7 +146,18 @@ def _validate_candidate(candidate, runtime):
             or _prefix_at(path.parent) != prefix
             or not path.is_relative_to((prefix / "drive_c").resolve())):
         raise ValueError("Wine 游戏安装位置已变更，请重新导入")
-    app = _runtime(runtime["app"])
+    if runtime.get("bundle_relative"):
+        contents = _bundle_contents()
+        if not contents:
+            raise ValueError("当前启动器不包含已选 Wine 运行时，请重新导入")
+        relative = Path(runtime["bundle_relative"])
+        if relative.parent.as_posix() not in ("Helpers", "Resources/Runtime") or relative.suffix != ".app":
+            raise ValueError("内置 Wine 运行时路径无效")
+        app = _runtime(contents / relative)
+        if app.get("bundle_relative") != relative.as_posix():
+            raise ValueError("内置 Wine 运行时路径已变更")
+    else:
+        app = _runtime(runtime["app"])
     if app["provider"] != candidate["provider"] or app["provider"] != runtime["provider"]:
         raise ValueError("请选择与游戏容器匹配的 Wine 运行时")
     return path, prefix, app
@@ -159,8 +187,7 @@ def import_candidate(manager, scan_id, candidate_index, runtime_index, runtime_p
         installation = manager.add_game_installation(
             gid, str(path), distribution_id=dist, source="wine",
             startup_path=path.name, installation_settings={
-                SETTING: {"app": runtime["app"], "provider": runtime["provider"],
-                          "prefix": str(prefix)}
+                SETTING: {**runtime, "prefix": str(prefix)}
             })
     return {"game_id": gid, "installation_id": installation.installation_id,
             "path": str(path), "distribution_id": installation.distribution_id}

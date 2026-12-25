@@ -1,0 +1,66 @@
+--- a/dlls/winemac.drv/window.c
++++ b/dlls/winemac.drv/window.c
+@@ -2163,3 +2163,23 @@
+     pthread_mutex_init(&win_data_mutex, &attr);
+     pthread_mutexattr_destroy(&attr);
+ }
++
++/* DXMT 0.80 passes a HWND and an existing Metal device to its Unix backend. */
++extern macdrv_metal_view macdrv_dxmt_create_view(macdrv_window window, macdrv_metal_device device, macdrv_metal_layer *layer);
++
++__attribute__((visibility("default")))
++macdrv_metal_view dxmt_macdrv_create_view(HWND hwnd, macdrv_metal_device device, macdrv_metal_layer *layer)
++{
++    macdrv_window window;
++    if (!layer || !device) return NULL;
++    *layer = NULL;
++    window = macdrv_get_cocoa_window(hwnd, FALSE);
++    if (!window) return NULL;
++    return macdrv_dxmt_create_view(window, device, layer);
++}
++
++__attribute__((visibility("default")))
++void dxmt_macdrv_release_view(macdrv_metal_view view)
++{
++    if (view) macdrv_view_release_metal_view(view);
++}
+--- a/dlls/winemac.drv/cocoa_window.m
++++ b/dlls/winemac.drv/cocoa_window.m
+@@ -4095,3 +4095,37 @@
+             [[window contentView] clearMarkedText];
+     });
+ }
++
++/* A dedicated DXMT view owns its Metal device independently of the window.
++ * Unlike the stock client surface, DXMT manages the swapchain lifetime itself.
++ * Attach a native WineMetalView to the Cocoa content view so AppKit resizes it.
++ */
++macdrv_metal_view macdrv_dxmt_create_view(macdrv_window w, macdrv_metal_device d, macdrv_metal_layer *out_layer)
++{
++    __block WineMetalView *view = nil;
++    __block CAMetalLayer *layer = nil;
++    @autoreleasepool
++    {
++        OnMainThread(^{
++            WineWindow *window = (WineWindow *)w;
++            WineContentView *parent = (WineContentView *)[window contentView];
++            if (!parent) return;
++            view = [[WineMetalView alloc] initWithFrame:[parent bounds] device:(id<MTLDevice>)d];
++            if (!view) return;
++            [view setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
++            [parent setAutoresizesSubviews:YES];
++            [parent addSubview:view positioned:NSWindowAbove relativeTo:nil];
++            layer = (CAMetalLayer *)[view layer];
++            if (!layer)
++            {
++                [view removeFromSuperview];
++                [view release];
++                view = nil;
++                return;
++            }
++            [window windowDidDrawContent];
++        });
++    }
++    *out_layer = (macdrv_metal_layer)layer;
++    return (macdrv_metal_view)view;
++}
