@@ -1,0 +1,21 @@
+# macOS Wine 游戏导入
+
+在游戏导入向导选择 Wine / CrossOver，选择游戏及版本，然后选择 Wine 容器目录、容器集合目录，或容器中的游戏目录。工具只针对该游戏已知的 EXE 文件名搜索已有安装。选择结果、已有运行时并确认即可登记。默认支持标准 Wine.app 布局及 CrossOver.app，定制 Wine 应用也可以通过文件选择器选择。
+
+导入后沿用原有安装实例、游戏列表及启动按钮。启动时使用用户所选的原 Wine 容器和运行时，CrossOver 使用其自身命令行入口。游戏安装、容器配置、系统安全设置均不需要迁移。若导入的游戏版本已经登记在其他路径，先在游戏管理中移除旧记录，再确认导入。
+
+当前阶段支持已有游戏的文件发现、记录及正常启动。Windows 下载核心的 Wine 化、新游戏安装、更新、修复及 Wine 驱动的独立构建仍需另行完成兼容性验证。
+
+## 自带运行时与发行签名
+
+应用形式的发行包可以将已构建的 Wine 应用放在主应用的 `Contents/Resources/Runtime/` 下。导入向导会检测该目录。Qt/Python 主程序和自带运行时应一起打包，以免用户为两个独立下载的应用分别进行首次信任操作。
+
+目前发布流程使用 PyInstaller 的单文件模式，自带运行时版还需要专门的 app bundle 构建。现有 Wine 11.10 + DXMT 0.80 定制驱动包含独立 Metal 窗口适配组件，发布前必须找回对应源码或采用可重建的兼容实现，完整保存版本、补丁、源码、构建参数及适用许可证。Wine 和 DXMT 0.81 为 LGPL，DXMT 0.80 为 MIT。
+
+开发者本地 ad-hoc 签名无法代替 Developer ID 签名与公证，也不能保证下载者在各 macOS 版本的信任提示行为一致。发布完整 runtime 前须在干净 macOS 环境核验首次启动及内嵌可执行组件的实际提示次数。未有该项验收结果时继续使用用户已有运行时。
+
+参考资料：
+- [CrossOver Mac 用户指南](https://support.codeweavers.com/en_US/crossover-mac-user-guide)
+- [CrossOver 容器路径](https://support.codeweavers.com/en_US/change-the-bottle-directory-in-crossover-mac)
+- [Wine 与 DXMT 窗口接口兼容问题](https://github.com/3Shain/dxmt/issues/170)
+- [Apple 应用公证](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)

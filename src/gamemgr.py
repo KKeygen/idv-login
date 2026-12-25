@@ -891,6 +891,14 @@ class Game:
             self.logger.error("游戏路径无效或不存在")
             self.last_start_error = "游戏路径无效或不存在"
             return False
+        if sys.platform == "darwin" and installation.source == "wine":
+            from macos_wine import launch
+            try:
+                launch(installation)
+            except (OSError, ValueError, KeyError) as error:
+                self.last_start_error = str(error)
+                return False
+            return True
         if app_state.channels_helper and app_state.channels_helper.db_sync:
             # Account settings take effect before the native SDK reads its list.
             try:
@@ -1996,6 +2004,7 @@ class GameManager:
         installation_id: str = "",
         *,
         game_name: str = "",
+        installation_settings=None,
     ) -> Optional[GameInstallation]:
         if not game_id or not path:
             return None
@@ -2019,6 +2028,8 @@ class GameManager:
                 startup_args=startup_args,
                 installation_id=installation_id,
             )
+            if installation_settings:
+                installation.settings = {**installation.settings, **installation_settings}
             if created_game:
                 self.games[game_id] = game
             # The downloader reopens the recorded installation in another process.
