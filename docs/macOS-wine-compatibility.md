@@ -2,15 +2,15 @@
 
 ## 建议配方
 
-用户已有的 Wine Staging 11.10 + DXMT 0.80 是实际游戏可运行的基准。优先以这个版本比较独立重建的桥接层，再验证仅替换 DXMT 0.81 的渲染效果。Wine 12.0-rc3 是用于验证新的鼠标输入路径的后续候选，需要匹配的完整 x86_64 Wine 运行时。
+当前优先实测的单一候选是 Wine Staging 11.10 + DXMT 0.81 + AppKit 高频鼠标事件改动。既有可运行的 0.80 配方保留用于回退。Wine 12.0-rc3 + DXMT 0.81 是进一步消除 Wine 旧输入队列与升级原生窗口 ABI 的后续候选；需要匹配的完整 x86_64 Wine 运行时。目前没有证据表明这两个新版本存在不能通过桥接解决的 ABI 障碍。
 
 | Wine | DXMT | 评价 |
 |---|---|---|
 | Staging 11.10 | 0.80 | 原有基准已使用。独立桥接已编译、打包及装载验证，游戏渲染尚待实测。 |
-| Staging 11.10 | 0.81 | 官方 renderer 直接复用，分别编译的桥接已装载验证，完整独立运行时已打包。作为渲染升级的首选候选。 |
+| Staging 11.10 | 0.81 | 官方 renderer 直接复用，附加 AppKit 高频事件补丁的独立运行时已编译、打包和装载验证。优先实测。 |
 | 11.21 / 11.23 | 0.80 / 0.81 | 维护者提供预编译 x64 发行，但仍需适配较新的窗口 ABI，也尚未包含 11 月 30 日的两项鼠标改动。没有足够收益优先替换基准。 |
 | 12.0-rc3 | 0.80 | 待匹配的 Wine 12 x64 运行时，先固定 renderer 验证鼠标输入的变化。适配源码补丁已完成应用检查，无对应二进制产物。 |
-| 12.0-rc3 | 0.81 | 输入及渲染两项升级结合，分别确认前两个变量后再实测。 |
+| 12.0-rc3 | 0.81 | 最新渲染器及 Wine 直接输入改动结合，附加 AppKit opt-out；适配源码已检查，待匹配完整 Wine 12 运行时。 |
 | ARM64 Wine + DXMT 0.81 + x64 模拟器 | 0.81 | DXMT 已支持 ARM64，但现有游戏为 x64 PE，需另外评估 FEX、运行时的最低系统限制及游戏兼容性。 |
 
 WineHQ macOS 预编译发行仓库目前最新为 [11.23](https://github.com/Gcenx/macOS_Wine_builds/releases/tag/11.23)，上游 Wine 开发版已有 [12.0-rc3](https://www.winehq.org/news/2026121801)。例如 MetalSharp 提供 Wine 12.0-rc1 的深度定制 x64 发行包，Miro 也提供签名、公证的 ARM64/FEX 方向运行时，但两者引入了不同 renderer、Wine 补丁及运行环境要求，不适合作为仅改变鼠标输入的对照。
@@ -32,15 +32,20 @@ Wine 12.0-rc3 改为明确的 `WineWindow`、`WineMetalView`、`CAMetalLayer` �
 
 ## 鼠标输入
 
+macOS 26 SDK 对 AppKit 应用启用了新的与显示同步的事件循环，常规鼠标移动的交付频率可能因此降至显示刷新率。SDL [6c2bedd](https://github.com/libsdl-org/SDL/commit/6c2bedd5cb0194b0258d2ec13466fbc5f631ad8c) 已通过在 NSApplication 创建之前注册 `NSApplicationUpdateCycleEnabled=NO` 恢复高频鼠标事件；Moonlight [f018a71](https://github.com/moonlight-stream/moonlight-qt/commit/f018a71a8a2a63377acde15366625e8effeae05b) 也使用同一个设置解决鼠标轮询频率降低。Wine 11.10 预编译 x64 loader 使用 macOS 26.5 SDK，Wine 的 `run_cocoa_app` 在 `WineApplication.sharedApplication` 前具有相同的设置时机。
+
+`appkit-update-cycle.patch` 在这一处注册进程内默认值，不改变系统全局默认值或用户 Wine prefix。11.10 与 12.0-rc3 的实际 `cocoa_main.m` 均通过补丁应用检查；11.10 的更新 driver 已编译、嵌入 0.81 候选并成功装载，原有渲染器调用表保持匹配。这个改动针对普通坐标事件交付频率，适合先验证。本地实际游戏响应仍需测试。
+
+CrossOver 26.3 基于 Wine 11.0，26.1 的 Unity 鼠标修复主要对应 `EnableMouseInPointer` 的点击/拖动缺失 [Wine #53847](https://list.winehq.org/hyperkitty/list/wine-bugs%40list.winehq.org/thread/MZV3GRKFSCHMZ76FTL6IQRZG5W37UAVH/)；其 [版本日志](https://www.codeweavers.com/crossover/changelog) 未显示解决频繁转向的 AppKit 事件循环。可用 Wine 分支不受现有配方版本限制，但必须核验实际针对的输入路径。
+
 Wine 11.10 的 `NSEvent` 移动经 `WineEventQueue` 合并再送往 Win32；频繁回中还存在 warp 时间戳过滤和待处理移动丢弃。Wine 12 首次包含 [直接投递](https://github.com/wine-mirror/wine/commit/97ef6847) 及 [GCMouse 原始输入](https://github.com/wine-mirror/wine/commit/cb34d5d2)。这两条改动解决的机制不同：GCMouse 的原始增量进入 WM_INPUT，普通 Windows 鼠标坐标仍取 AppKit 事件。依赖传统坐标或频繁回中的游戏需要重点验证直传、warp 和普通坐标的完整路径。
 
 不能直接把上述两个补丁替换到 11.10 驱动。直传依赖 Wine 主线程上下文和 wineserver 的 Z-order、capture 处理迁移 ([e0189d9f](https://github.com/wine-mirror/wine/commit/e0189d9f))，而 raw mouse 依赖新版 [raw payload 协议](https://github.com/wine-mirror/wine/commit/e16c6e91)。旧版 Staging 有 [独立 raw / legacy 输入的 flags](https://github.com/wine-staging/wine-staging/tree/v11.10/patches/user32-rawinput-mouse)，可以作为未来受控回移的基础，但直接移植新协议会出错。优先使用一致版本的 Wine 核心验证，避免在基准的驱动中修改全局输入行为。
 
-## 实测顺序
+## 实测验收
 
-1. 在已有测试容器选择已重建的 11.10 + 0.80 runtime，与原先可用的 11.10 + 0.80 比较启动、菜单、战斗渲染、窗口大小、全屏与返回桌面、退出重开。
-2. 其他条件保持原先的分辨率、画质、60 FPS、高 DPI/Retina 及相机灵敏度，换为独立 11.10 + 0.81 建立 renderer 对照。
-3. 取得完整 12.0-rc3 的 x86_64 对应核心构建后，应用 `driver-wine-12.0-rc3.patch` 编译新 driver，分别测试 DXMT 0.80、0.81。观察静止、慢转、快速转向、连续反转及停止时光标和镜头的响应，同时观察实际帧时间与菜单下的体验，区分输入传递与渲染延迟。
-4. 保留当前正常运行的应用以及 Wine 容器。不同候选在独立应用目录中选择，避免覆盖当前运行时；测试前确认使用可弃用或已有专用测试容器。成功的独立候选再装入主应用 bundle 的 `Contents/Helpers/`。统一签名、公证和首次打开的系统提示次数需要在实际最终发行包验证。
+先测试独立 Wine Staging 11.10 + DXMT 0.81 + AppKit 高频事件改动这一套。使用已存在的专用测试容器和原先出现问题的 60 FPS、分辨率、画质、Retina 与灵敏度设置。验证正常启动、渲染、菜单点击、战斗、快速及连续反向转视角、停止响应、窗口缩放、退出全屏及重开。如果出现渲染或输入回归，再使用原先已经能运行的配方回退并定位具体差异。
 
-目前的代码和装载验证支持 11.10 的两个 DXMT 候选。Wine 12 的适配源码通过 exact-source patch 应用检查，尚无匹配运行时构建产物。游戏渲染、输入跟手性及整合发行包首次打开仍需要实际验收。
+如果这个候选仍存在明显迟滞，下一次完整运行时构建优先匹配 Wine 12.0-rc3 x86_64，根据 `driver-wine-12.0-rc3.patch` 和 `appkit-update-cycle.patch` 适配 driver，再配 DXMT 0.81。无需为验证这套组合更换 Windows DLL 的类别或重新编译 DXMT。Wine 12 的补丁已通过对应公开源码应用检查，完整运行时仍留待构建。
+
+成功的独立候选再装入主应用 bundle 的 `Contents/Helpers/`。统一签名、公证和首次打开的系统提示次数需要在实际最终发行包验证。游戏渲染和鼠标跟手性以真实游戏验收为准。

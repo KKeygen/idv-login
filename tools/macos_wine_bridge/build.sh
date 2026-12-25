@@ -39,6 +39,7 @@ apply_patch_once() {
 }
 apply_patch_once "$staging_patch"
 apply_patch_once "$script_dir/driver.patch"
+apply_patch_once "$script_dir/appkit-update-cycle.patch"
 export MACOSX_DEPLOYMENT_TARGET=15.0
 export PATH="/opt/homebrew/opt/bison/bin:/opt/homebrew/opt/flex/bin:$PATH"
 mkdir -p "$work/wine-build"
