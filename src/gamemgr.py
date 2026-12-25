@@ -883,6 +883,13 @@ class Game:
             )
         )
 
+    def high_dpi_state(self, installation: GameInstallation) -> dict:
+        configurable = sys.platform == "win32" and bool(
+            installation.path and os.path.isfile(installation.path)
+        )
+        enabled = installation.settings.get("high_dpi") is True
+        return {"configurable": configurable, "enabled": configurable and enabled}
+
     def start(self, installation_id: str = ""):
         self.last_start_error = ""
         installation = self.get_installation(installation_id)
@@ -960,6 +967,11 @@ class Game:
         env['SYSTEMROOT'] = os.environ.get('SYSTEMROOT', '%SystemRoot%')
         if proxy_mgr:
             env.update(proxy_mgr.get_proxy_env())
+        from windows_game_launch import with_high_dpi, shell_execute_with_environment
+        high_dpi = self.high_dpi_state(installation)["enabled"]
+        if high_dpi:
+            env = with_high_dpi(env)
+        self.logger.info(f"游戏高 DPI 启动覆盖: {'开启' if high_dpi else '关闭'}")
         launch_options = {
             "cwd": game_dir, "env": env, "shell": False, "startupinfo": startupinfo,
             "creationflags": 0x00000008 | 0x00000200,  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
@@ -977,56 +989,60 @@ class Game:
             return True
 
         try:
-            proxy_env = proxy_mgr.get_proxy_env() if proxy_mgr else {}
-            original_env = {}
-            try:
-                for key, value in proxy_env.items():
-                    original_env[key] = os.environ.get(key)
-                    os.environ[key] = value
-
-                import ctypes
-                SEE_MASK_NOASYNC = 0x00000100
-
-                class SHELLEXECUTEINFO(ctypes.Structure):
-                    _fields_ = [
-                        ("cbSize", ctypes.c_uint32),
-                        ("fMask", ctypes.c_ulong),
-                        ("hwnd", ctypes.c_void_p),
-                        ("lpVerb", ctypes.c_wchar_p),
-                        ("lpFile", ctypes.c_wchar_p),
-                        ("lpParameters", ctypes.c_wchar_p),
-                        ("lpDirectory", ctypes.c_wchar_p),
-                        ("nShow", ctypes.c_int),
-                        ("hInstApp", ctypes.c_void_p),
-                        ("lpIDList", ctypes.c_void_p),
-                        ("lpClass", ctypes.c_wchar_p),
-                        ("hkeyClass", ctypes.c_void_p),
-                        ("dwHotKey", ctypes.c_uint32),
-                        ("hIcon", ctypes.c_void_p),
-                        ("hProcess", ctypes.c_void_p)
-                    ]
-
-                shell_info = SHELLEXECUTEINFO()
-                shell_info.cbSize = ctypes.sizeof(shell_info)
-                shell_info.fMask = SEE_MASK_NOASYNC
-                shell_info.lpVerb = "open"
-                shell_info.lpFile = game_path
-                shell_info.lpDirectory = game_dir
-                shell_info.lpParameters = start_args if start_args else None
-                shell_info.nShow = 1  # SW_SHOWNORMAL
-
-                shell32 = ctypes.WinDLL('shell32.dll')
-                result = shell32.ShellExecuteExW(ctypes.byref(shell_info))
-
-                if not result:
-                    raise Exception("ShellExecuteExW返回失败")
+            if high_dpi:
+                shell_execute_with_environment(game_path, start_args, game_dir, env)
                 self.logger.info(f"成功使用ShellExecuteEx启动游戏: {game_path}")
-            finally:
-                for key, value in original_env.items():
-                    if value is None:
-                        os.environ.pop(key, None)
-                    else:
+            else:
+                proxy_env = proxy_mgr.get_proxy_env() if proxy_mgr else {}
+                original_env = {}
+                try:
+                    for key, value in proxy_env.items():
+                        original_env[key] = os.environ.get(key)
                         os.environ[key] = value
+
+                    import ctypes
+                    SEE_MASK_NOASYNC = 0x00000100
+
+                    class SHELLEXECUTEINFO(ctypes.Structure):
+                        _fields_ = [
+                            ("cbSize", ctypes.c_uint32),
+                            ("fMask", ctypes.c_ulong),
+                            ("hwnd", ctypes.c_void_p),
+                            ("lpVerb", ctypes.c_wchar_p),
+                            ("lpFile", ctypes.c_wchar_p),
+                            ("lpParameters", ctypes.c_wchar_p),
+                            ("lpDirectory", ctypes.c_wchar_p),
+                            ("nShow", ctypes.c_int),
+                            ("hInstApp", ctypes.c_void_p),
+                            ("lpIDList", ctypes.c_void_p),
+                            ("lpClass", ctypes.c_wchar_p),
+                            ("hkeyClass", ctypes.c_void_p),
+                            ("dwHotKey", ctypes.c_uint32),
+                            ("hIcon", ctypes.c_void_p),
+                            ("hProcess", ctypes.c_void_p)
+                        ]
+
+                    shell_info = SHELLEXECUTEINFO()
+                    shell_info.cbSize = ctypes.sizeof(shell_info)
+                    shell_info.fMask = SEE_MASK_NOASYNC
+                    shell_info.lpVerb = "open"
+                    shell_info.lpFile = game_path
+                    shell_info.lpDirectory = game_dir
+                    shell_info.lpParameters = start_args if start_args else None
+                    shell_info.nShow = 1  # SW_SHOWNORMAL
+
+                    shell32 = ctypes.WinDLL('shell32.dll')
+                    result = shell32.ShellExecuteExW(ctypes.byref(shell_info))
+
+                    if not result:
+                        raise Exception("ShellExecuteExW返回失败")
+                    self.logger.info(f"成功使用ShellExecuteEx启动游戏: {game_path}")
+                finally:
+                    for key, value in original_env.items():
+                        if value is None:
+                            os.environ.pop(key, None)
+                        else:
+                            os.environ[key] = value
         except Exception:
             safe_exception(self.logger, "ShellExecuteEx启动失败，使用普通 Popen 备选启动2")
         else:
@@ -1787,6 +1803,7 @@ class GameManager:
         self._save_lock = threading.RLock()
         self._fever_import_thread = None
         self._load_games()
+        self.initialize_high_dpi_defaults()
 
     def _load_games(self):
         """从缓存中加载游戏设置"""
@@ -1829,10 +1846,39 @@ class GameManager:
             # 初始化空数据以恢复
             genv.set(self.GAMES_CACHE_KEY, {}, cached=True)
 
+    def _pending_high_dpi_defaults(self):
+        if sys.platform != "win32":
+            return []
+        default_games = CloudRes().get_high_dpi_default_game_ids()
+        return [
+            installation
+            for game in self.games.values()
+            if getShortGameId(game.game_id) in default_games
+            for installation in game.installations.values()
+            if "high_dpi" not in installation.settings
+            and installation.path and os.path.isfile(installation.path)
+        ]
+
+    def initialize_high_dpi_defaults(self):
+        """Persist an initial choice once, without replacing an existing setting."""
+        with self._save_lock:
+            if not self._pending_high_dpi_defaults():
+                return 0
+            try:
+                return self._save_games(require_saved=True)
+            except Exception:
+                safe_exception(self.logger, "初始化高 DPI 默认设置失败，将在下次保存时重试")
+                return 0
+
     def _save_games(self, *, require_saved=False):
         """保存游戏设置到缓存"""
         with self._save_lock:
+            initialized = []
             try:
+                for installation in self._pending_high_dpi_defaults():
+                    initialized.append((installation, installation.settings, installation.updated_at))
+                    installation.settings = {**installation.settings, "high_dpi": True}
+                    installation.updated_at = int(time.time())
                 game_settings = {game_id: game.to_dict() for game_id, game in self.games.items()}
                 installation_settings = {
                     game_id: game.to_installation_state()
@@ -1842,12 +1888,17 @@ class GameManager:
                     self.GAMES_CACHE_KEY: game_settings,
                     self.INSTALLATIONS_CACHE_KEY: installation_settings,
                 })
-                if saved is False and require_saved:
+                if saved is False and (require_saved or initialized):
                     raise OSError("无法保存游戏配置")
+                return len(initialized)
             except Exception:
+                for installation, settings, updated_at in initialized:
+                    installation.settings = settings
+                    installation.updated_at = updated_at
                 if require_saved:
                     raise
                 safe_exception(self.logger, "保存游戏设置失败")
+                return 0
 
     def save_account_switching(self, settings, choices):
         """Game owns its list; global preferences and game choices commit together."""
@@ -2154,6 +2205,55 @@ class GameManager:
         game.last_used_time = int(time.time())
         self._save_games()
         return True
+
+    def _high_dpi_target(self, game_id, installation_id, distribution_id):
+        game = self.get_existing_game(game_id)
+        installation = game.resolve_installation(
+            installation_id, distribution_id
+        ) if game else None
+        if installation is None or (
+            distribution_id != -1
+            and installation.distribution_id != distribution_id
+        ):
+            raise ValueError("游戏安装记录已失效，请刷新后重试")
+        return game, installation
+
+    @_installation_change_locked
+    def get_game_high_dpi(self, game_id, installation_id="", distribution_id=-1):
+        game, installation = self._high_dpi_target(
+            game_id, installation_id, distribution_id
+        )
+        return {
+            **game.high_dpi_state(installation),
+            "game_id": game.game_id,
+            "installation_id": installation.installation_id,
+            "distribution_id": installation.distribution_id,
+        }
+
+    @_installation_change_locked
+    def set_game_high_dpi(self, game_id, enabled, installation_id="", distribution_id=-1):
+        if type(enabled) is not bool:
+            raise ValueError("高 DPI 设置必须为布尔值")
+        game, installation = self._high_dpi_target(
+            game_id, installation_id, distribution_id
+        )
+        if not game.high_dpi_state(installation)["configurable"]:
+            raise ValueError("当前平台或安装记录不支持高 DPI 设置")
+        previous_settings = dict(installation.settings)
+        previous_updated = installation.updated_at
+        try:
+            game.set_installation_setting(
+                "high_dpi", enabled, installation.installation_id,
+                installation.distribution_id,
+            )
+            self._save_games(require_saved=True)
+        except Exception:
+            installation.settings = previous_settings
+            installation.updated_at = previous_updated
+            raise
+        return self.get_game_high_dpi(
+            game.game_id, installation.installation_id, installation.distribution_id
+        )
 
     def set_game_auto_start(
         self,
