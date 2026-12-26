@@ -50,6 +50,7 @@ cloud_res.CloudRes = type(
     {
         "is_convert_to_normal": lambda self, game_id: False,
         "get_start_argument": lambda self, game_id: "",
+        "get_high_dpi_default_game_ids": lambda self: frozenset(),
         "get_download_distributions": lambda self, game_id: [],
         "has_manual_game_feature": lambda self, game_id: False,
         "is_fever_managed_game": lambda self, game_id, distribution_id=-1: False,
@@ -182,7 +183,8 @@ class GameInstallationModelTests(unittest.TestCase):
                         logger = mock.Mock()
                         scope = {"proxy_mode": mode, "uri_action": "start", "uri_game_id": "h55",
                                  "uri_installation_id": iid, "auto_games": [], "logger": logger,
-                                 "game_helper": types.SimpleNamespace(get_game=lambda gid: game),
+                                 "game_helper": types.SimpleNamespace(
+                                     get_game=lambda gid: game, initialize_high_dpi_defaults=lambda: 0),
                                  "user_notice": lambda *a, **k: None, "genv": envmgr.genv}
                         node = warm if mode == "signal" else launch
                         exec(compile(ast.Module(body=[shared_start, node], type_ignores=[]), "launch-test", "exec"), scope)
