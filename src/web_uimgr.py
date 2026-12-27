@@ -849,8 +849,9 @@ class UIManager:
             getattr(getattr(app_state, "proxy_mgr", None), "mode", "")
             == "compat"
         )
+        from envmgr import genv
         url = QUrl(
-            "https://localhost/_idv-login/index"
+            f"{genv.get('COMPAT_UI_ORIGIN')}/_idv-login/index"
             if is_compat
             else "idvlogin://app/_idv-login/index"
         )

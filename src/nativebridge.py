@@ -191,6 +191,10 @@ class NativeTaskRegistry:
 
 
 def capabilities() -> dict:
+    bundled_wine = False
+    if sys.platform == "darwin":
+        from macos_wine import bundled_runtime
+        bundled_wine = bool(bundled_runtime())
     return {
         "success": True,
         "schema_version": 1,
@@ -201,8 +205,9 @@ def capabilities() -> dict:
         "download_progress": True,
         "download_pause_resume": True,
         "import_tasks_v1": True,
-        "fever_update_modes_v1": sys.platform == "win32",
+        "fever_update_modes_v1": sys.platform in ("win32", "darwin"),
         "macos_wine_import_v1": sys.platform == "darwin",
+        "macos_bundled_wine_v1": bundled_wine,
         "platform": sys.platform,
     }
 

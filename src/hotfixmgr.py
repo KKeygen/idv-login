@@ -210,6 +210,8 @@ def install_import_hook():
     存放在用户工作目录，并通过精确模块名的 import hook 优先加载。
     """
     global _import_hook_installed
+    if not _is_macos_pyinstaller():
+        return
     if _import_hook_installed:
         return
     module_paths = _get_active_overlay_paths()
@@ -401,10 +403,7 @@ def restart_self(reason: str = "", *, debug_mode=None, finish_hotfix=False):
         except Exception:
             pass
 
-    if getattr(sys, 'frozen', False):
-        args = [sys.executable] + sys.argv[1:]
-    else:
-        args = [sys.executable] + sys.argv
+    args = genv.get("TOOL_COMMAND") + sys.argv[1:]
 
     args = _restart_debug_args(args, debug_mode)
     if finish_hotfix and "--finish-hotfix" not in args:

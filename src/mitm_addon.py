@@ -166,7 +166,7 @@ class IDVLoginAddon:
         path = flow.request.path.split("?")[0]
 
         # Local API requests must be answered before upstream host filtering.
-        if path.startswith("/_idv-login/") and (host == "localhost" or host in self.target_domains):
+        if path.startswith("/_idv-login/") and (host in ("localhost", self.genv.get("COMPAT_LISTEN_HOST")) or host in self.target_domains):
             self._handle_idv_login_request(flow, path)
             return
 
@@ -709,7 +709,7 @@ class IDVLoginAddon:
             is_compat = getattr(getattr(app_state, "proxy_mgr", None), "mode", "") == "compat"
             if is_compat:
                 qr_url = (
-                    "https://localhost/_idv-login/index"
+                    f"{self.genv.get('COMPAT_UI_ORIGIN')}/_idv-login/index"
                     f"?game_id={effective_game_id}&view=accounts"
                 )
             else:

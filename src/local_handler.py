@@ -21,6 +21,7 @@ import os
 import sys
 import time
 import threading
+from pathlib import PureWindowsPath
 from typing import Tuple
 from urllib.parse import parse_qs, urlparse
 
@@ -1083,7 +1084,7 @@ class LocalRequestHandler:
 
     def _launcher_install(self, args, body, method):
         try:
-            if sys.platform != "win32":
+            if sys.platform not in ("win32", "darwin"):
                 return self._json_response(400, {"success": False, "error": "当前平台不支持安装"})
             gid = args["game_id"]
             dist_id = int(args["distribution_id"])
@@ -1095,7 +1096,7 @@ class LocalRequestHandler:
             if not startup_path:
                 return self._json_response(400, {"success": False, "error": "启动器缺少启动路径"})
             startup_parts = str(startup_path).replace("\\", "/").split("/")
-            if os.path.isabs(startup_path) or ".." in startup_parts:
+            if os.path.isabs(startup_path) or PureWindowsPath(startup_path).drive or ".." in startup_parts:
                 return self._json_response(400, {
                     "success": False, "error": "启动路径必须位于所选安装目录内"
                 })
@@ -1111,9 +1112,13 @@ class LocalRequestHandler:
                 if native_task:
                     task_id, progress_file, control_file = native_task
                     NativeTaskRegistry.update(task_id, phase="preparing", progress_percent=0)
-                else:
+                elif sys.platform != "darwin":
                     os.makedirs(target_dir, exist_ok=True)
-                game_path = os.path.join(target_dir, startup_path)
+                installation_settings = None
+                if sys.platform == "darwin":
+                    from macos_wine import prepare_installation
+                    installation_settings = prepare_installation(target_dir, gid, dist_id)
+                game_path = os.path.join(target_dir, *startup_parts)
                 with self.game_helper._save_lock:
                     current = self.game_helper.get_existing_game(gid)
                     existing_ids = set(current.installations) if current else set()
@@ -1126,6 +1131,7 @@ class LocalRequestHandler:
                         startup_path=startup_path,
                         startup_args=startup_args,
                         game_name=display_name,
+                        installation_settings=installation_settings,
                     )
                     game = self.game_helper.get_existing_game(gid)
                 if installation is None:

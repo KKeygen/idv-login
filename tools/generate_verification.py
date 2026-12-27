@@ -74,6 +74,7 @@ def main() -> None:
     parser.add_argument("--verification-file", default="ext/verification.json", help="Output verification json path.")
     parser.add_argument("--commit-sha", required=True, help="Git commit sha for current build.")
     parser.add_argument("--staged-root", help="Final shipped src directory; include only its pyc files.")
+    parser.add_argument("--extra-file", action="append", default=[], help="Additional fixed launcher/bootstrap file to record.")
     args = parser.parse_args()
 
     src_root = Path(args.src_root).resolve()
@@ -128,6 +129,15 @@ def main() -> None:
         latest_by_key.setdefault(record_key(bat_record), bat_record)
     else:
         raise FileNotFoundError(f"Start bat not found: {start_bat}")
+
+    for extra in args.extra_file:
+        file_path = Path(extra).resolve(strict=True)
+        record = {
+            "module": file_path.name,
+            "source_sha256": sha256_bytes(file_path.read_bytes()),
+            "commit_sha": args.commit_sha,
+        }
+        latest_by_key.setdefault(record_key(record), record)
 
     merged = sorted(
         latest_by_key.values(),
