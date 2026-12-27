@@ -292,6 +292,7 @@ class CloudRes:
             else:
                 write_json_restricted(self.cache_file, cloud_data)
             self.local_data = cloud_data
+            self._apply_high_dpi_defaults()
             if not background:
                 logger.info("云端配置有更新，应用成功")
         else:
@@ -483,6 +484,28 @@ class CloudRes:
     def is_update_critical(self):
         return self.local_data.get('critical_update', False)
     
+    def get_high_dpi_default_game_ids(self):
+        """Return titles whose unconfigured installations should start with high DPI."""
+        game_ids = self.local_data.get("high_dpi_default_game_ids", [])
+        if not isinstance(game_ids, list):
+            return frozenset()
+        return frozenset(
+            game_id for game_id in game_ids
+            if isinstance(game_id, str) and game_id and game_id.strip() == game_id
+        )
+
+    def set_high_dpi_defaults_handler(self, handler):
+        self._high_dpi_defaults_handler = handler
+        self._apply_high_dpi_defaults()
+
+    def _apply_high_dpi_defaults(self):
+        handler = getattr(self, "_high_dpi_defaults_handler", None)
+        if handler is not None:
+            try:
+                handler()
+            except Exception:
+                logger.warning("高 DPI 默认设置尚未保存，将在下次初始化时重试")
+
     def get_start_argument(self,shortGameId):
         features = self.get_feature_by_game_id(shortGameId)
         if not features:
