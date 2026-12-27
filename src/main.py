@@ -61,6 +61,15 @@ import random
 import string
 
 from envmgr import genv
+
+# Capture the launch form before hotfix handling can request a restart.
+if getattr(sys, "frozen", False):
+    genv.set("TOOL_COMMAND", [sys.executable])
+elif sys.platform == "darwin" and os.environ.get("IDV_LOGIN_ENTRY"):
+    genv.set("TOOL_COMMAND", [sys.executable, "-I", "-B", os.environ["IDV_LOGIN_ENTRY"]])
+else:
+    genv.set("TOOL_COMMAND", [sys.executable, os.path.abspath(__file__)])
+
 import hotfixmgr
 import app_state
 from proxy_env import set_proxy as _set_proxy, unset_proxy as _unset_proxy
@@ -232,8 +241,9 @@ def handle_exit():
 
     # 清理自定义 DNS 缓存
     try:
-        from mitm_proxy import clear_custom_dns
+        from mitm_proxy import clear_custom_dns, cleanup_compat_loopback
         clear_custom_dns()
+        cleanup_compat_loopback()
     except Exception:
         pass
 
@@ -434,6 +444,8 @@ def initialize():
     genv.set("DOMAIN_TARGET", "service.mkey.163.com")
     genv.set("DOMAIN_TARGET_OVERSEA","sdk-os.mpsdk.easebar.com")
     genv.set("DOMAIN_TARGET_AUTH_STATUS", "mgbsdk.matrix.netease.com")
+    genv.set("COMPAT_LISTEN_HOST", "127.0.0.2" if sys.platform == "darwin" else "127.0.0.1")
+    genv.set("COMPAT_UI_ORIGIN", "https://127.0.0.2" if sys.platform == "darwin" else "https://localhost")
     genv.set("FP_FAKE_DEVICE", os.path.join(genv.get("FP_WORKDIR"), "fakeDevice.json"))
     genv.set("FP_WEBCERT", os.path.join(genv.get("FP_WORKDIR"), "domain_cert_4.pem"))
     genv.set("FP_WEBKEY", os.path.join(genv.get("FP_WORKDIR"), "domain_key_4.pem"))
@@ -681,9 +693,10 @@ def prepare_platform_workdir():
         genv.set("FP_WORKDIR", os.path.join(os.environ["PROGRAMDATA"], "idv-login"))
     elif sys.platform=='darwin':
         setup_signal_handlers()
-        mac_app_support = os.path.expanduser("~/Library/Application Support")
-        genv.set("FP_WORKDIR", os.path.join(mac_app_support, "idv-login"))
-        os.environ["PROGRAMDATA"] = mac_app_support
+        from macos_desktop import work_directory
+        mac_workdir = work_directory()
+        genv.set("FP_WORKDIR", str(mac_workdir))
+        os.environ["PROGRAMDATA"] = str(mac_workdir.parent)
     elif sys.platform=='linux':
         setup_signal_handlers()
         home = os.path.expanduser("~")
@@ -737,7 +750,10 @@ def _encode_download_path(path):
 def _encode_repair_list_path(path):
     if not path:
         return ""
-    path = os.path.abspath(path).replace("\\", "/")
+    from pathlib import PureWindowsPath
+    if not PureWindowsPath(path).is_absolute():
+        path = os.path.abspath(path)
+    path = path.replace("\\", "/")
     return base64.b64encode(path.encode("utf-8")).decode("utf-8")
 
 
@@ -829,7 +845,11 @@ def handle_download_task(task_file_path):
         if content_id and distribution_id != -1 and download_root:
             from download_binary import allocate_ipc_ports, ensure_binary, main_ui_server
 
-            if ensure_binary():
+            core_directory = os.getcwd()
+            if sys.platform == "darwin":
+                from macos_wine import _make_user_directory, user_home
+                core_directory = str(_make_user_directory(user_home() / "Library/Application Support/idv-login/wine-download-core"))
+            if ensure_binary(core_directory):
                 heartbeat_port, progress_port = allocate_ipc_ports()
                 stop_event = threading.Event()
                 topic_bytes = str(content_id).encode("utf-8")
@@ -861,8 +881,18 @@ def handle_download_task(task_file_path):
                     scene = 2
                 else:
                     scene = 1
+                wine_runtime = task_data.get("macos_wine")
+                core_download_root = download_root
+                core_repair_path = repair_list_path
+                if sys.platform == "darwin":
+                    from macos_wine import windows_path
+                    if not isinstance(wine_runtime, dict):
+                        raise ValueError("该安装缺少 Wine 运行时，请通过 Wine 向导重新导入")
+                    core_download_root = windows_path(wine_runtime, download_root)
+                    if repair_list_path:
+                        core_repair_path = windows_path(wine_runtime, repair_list_path)
                 download_cmd = [
-                    os.path.join(os.getcwd(), "downloadIPC.exe"),
+                    os.path.join(core_directory, "downloadIPC.exe"),
                     f"--gameid:{distribution_id}",
                     f"--env:live",
                     f"--oversea:{1 if oversea else 0}",
@@ -875,10 +905,10 @@ def handle_download_task(task_file_path):
                     f"--contentid:{content_id}",
                     f"--subport:{heartbeat_port}",
                     f"--pubport:{progress_port}",
-                    f"--path:{_encode_download_path(download_root)}",
+                    f"--path:{_encode_download_path(core_download_root)}",
                 ]
                 if repair_list_path:
-                    download_cmd.append(f"--repairListPath:{_encode_repair_list_path(repair_list_path)}")
+                    download_cmd.append(f"--repairListPath:{_encode_repair_list_path(core_repair_path)}")
                 if version_code:
                     download_cmd.append(f"--targetVersion:{version_code}")
                 download_cmd.append(f"--originVersion:{original_version or ''}")
@@ -893,8 +923,15 @@ def handle_download_task(task_file_path):
                 )
                 logger_local.info("下载核心输出日志已创建")
                 with open(core_log_path, "ab", buffering=0) as core_log:
+                    if sys.platform == "darwin":
+                        from macos_wine import command_options
+                        download_cmd, wine_options = command_options(
+                            wine_runtime, download_cmd[0], download_cmd[1:], cwd=core_directory,
+                        )
+                    else:
+                        wine_options = {}
                     download_process = subprocess.Popen(
-                        download_cmd,
+                        download_cmd, **wine_options,
                         stdin=subprocess.DEVNULL,
                         stdout=core_log,
                         stderr=subprocess.STDOUT,
@@ -994,6 +1031,12 @@ def handle_download_task(task_file_path):
             "phase": "failed",
             "error": str(e),
         })
+        return False
+    finally:
+        if ui_server_thread is not None:
+            stop_event.set()
+            if ui_server_thread.is_alive():
+                ui_server_thread.join(timeout=2)
 
 def cleanup_expired_certificates():
     """清理过期的证书文件"""
@@ -1101,8 +1144,8 @@ def setup_network_proxy(proxy_port):
     - "compat": Uses DNS hijacking (NRPT/Hosts) + local DNS server + mitmproxy reverse proxy
 
     In compat mode, the workflow is:
-    1. Set up DNS policy (NRPT rules or Hosts file) to redirect target domains to 127.0.0.1
-    2. Start local DNS server on 127.0.0.1:53 to respond with 127.0.0.1 for target domains
+    1. Redirect target domains to COMPAT_LISTEN_HOST through NRPT or Hosts
+    2. When using NRPT, serve DNS on 127.0.0.1:53 with COMPAT_LISTEN_HOST replies
     3. Start mitmproxy in reverse proxy mode on port 443 to handle incoming HTTPS requests
     """
     global m_proxy, _dns_policy_mgr, _dns_server
@@ -1181,8 +1224,9 @@ def setup_network_proxy(proxy_port):
                 except Exception:
                     pass
                 _dns_server = None
-            from mitm_proxy import clear_custom_dns
+            from mitm_proxy import clear_custom_dns, cleanup_compat_loopback
             clear_custom_dns()
+            cleanup_compat_loopback()
             # 回退到常规模式（不持久化，下次启动仍尝试兼容模式）
             proxy_mode = "process" if auto_games else "global"
     if proxy_mode != "compat":
@@ -1325,6 +1369,9 @@ def _setup_compat_mode(addon):
     target_domains = _configured_target_domains()
 
     # 0. 检测并处理 443 端口占用
+    from mitm_proxy import prepare_compat_loopback
+    listen_host = genv.get("COMPAT_LISTEN_HOST")
+    prepare_compat_loopback()
     _check_and_handle_port_443()
 
     # 1. 并行预解析目标域名的真实 IP（防止 DNS 回环）
@@ -1359,7 +1406,7 @@ def _setup_compat_mode(addon):
 
     # 2. 设置 DNS 策略（NRPT 或 Hosts）
     from mitm_proxy import DnsPolicyManager
-    _dns_policy_mgr = DnsPolicyManager(domains=target_domains, target_ip="127.0.0.1")
+    _dns_policy_mgr = DnsPolicyManager(domains=target_domains, target_ip=listen_host)
     if not _dns_policy_mgr.setup():
         logger.error("DNS 策略设置失败，无法启动兼容模式")
         raise RuntimeError("Failed to setup DNS policy for compat mode")
@@ -1373,7 +1420,7 @@ def _setup_compat_mode(addon):
         from mitm_proxy import LocalDnsServer
         _dns_server = LocalDnsServer(
             intercept_domains=set(target_domains),
-            target_ip="127.0.0.1",
+            target_ip=listen_host,
             listen_host="127.0.0.1",
             listen_port=53,
         )
@@ -1442,6 +1489,16 @@ def _ask_user_confirmation(title: str, message: str) -> bool:
 
 def _check_and_handle_port_443():
     """检测并处理 443 端口占用。"""
+    if sys.platform == "darwin":
+        import errno
+        listen_host = genv.get("COMPAT_LISTEN_HOST")
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+                listener.bind((listen_host, 443))
+            return
+        except OSError as error:
+            if error.errno != errno.EADDRINUSE:
+                raise
     import psutil
 
     def is_port_in_use(port: int, host: str = "127.0.0.1") -> bool:
@@ -1452,10 +1509,11 @@ def _check_and_handle_port_443():
             except socket.error:
                 return True
 
-    if not is_port_in_use(443):
+    if sys.platform != "darwin" and not is_port_in_use(443):
         return
 
-    logger.warning("检测到 443 端口被占用，正在查找占用进程...")
+    endpoint = f"{listen_host}:443" if sys.platform == "darwin" else "443 端口"
+    logger.warning(f"检测到 {endpoint} 被占用，正在查找占用进程...")
 
     # 查找占用 443 端口的进程
     occupying_pids = []
@@ -1477,6 +1535,23 @@ def _check_and_handle_port_443():
                             occupying_pids.append(int(pid))
         except Exception as e:
             logger.warning(f"查找占用进程失败: {e}")
+    elif sys.platform == "darwin":
+        try:
+            # A different loopback address is not a conflict. Include IPv4
+            # wildcard listeners; do not include UDP or outbound HTTPS sockets.
+            result = subprocess.run(
+                ['/usr/sbin/lsof', '-nP', '-a', '-i4TCP:443', '-sTCP:LISTEN', '-Fpn'],
+                capture_output=True, text=True, timeout=10,
+            )
+            pid = None
+            for line in result.stdout.splitlines():
+                if line.startswith('p') and line[1:].isdigit():
+                    pid = int(line[1:])
+                elif pid is not None and line.startswith('n'):
+                    if line[1:] in (f'{listen_host}:443', '*:443', '0.0.0.0:443'):
+                        occupying_pids.append(pid)
+        except Exception as e:
+            logger.warning(f"查找占用进程失败: {e}")
     else:
         try:
             result = subprocess.run(
@@ -1496,7 +1571,7 @@ def _check_and_handle_port_443():
 
     if not occupying_pids:
         logger.warning("无法确定占用 443 端口的进程")
-        _ask_user_confirmation("端口占用", "无法确定占用 443 端口的进程。\n请手动关闭相关进程后按确认继续。")
+        _ask_user_confirmation("端口占用", f"无法确定占用 {endpoint} 的进程。\n请手动关闭相关进程后按确认继续。")
         return
 
     # 获取进程信息并提示用户
@@ -1504,7 +1579,7 @@ def _check_and_handle_port_443():
         try:
             proc = psutil.Process(pid)
             exe_name = proc.exe()
-            logger.warning(f"进程 {exe_name} (PID={pid}) 正在占用 443 端口")
+            logger.warning(f"进程 {exe_name} (PID={pid}) 正在占用 {endpoint}")
 
             # Windows PID 4 是 System 进程（HTTP.sys 服务）
             if sys.platform == "win32" and pid == 4:
@@ -1529,7 +1604,7 @@ def _check_and_handle_port_443():
             else:
                 if _ask_user_confirmation(
                     "终止占用端口的进程",
-                    f"进程 {exe_name}\n(PID={pid}) 正在占用 443 端口。\n\n"
+                    f"进程 {exe_name}\n(PID={pid}) 正在占用 {endpoint}。\n\n"
                     f"是否终止该进程？"
                 ):
                     try:

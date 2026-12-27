@@ -909,7 +909,7 @@ class Game:
         cloud_res = CloudRes()
         short_game_id = getShortGameId(self.game_id)
         has_manual_feature = cloud_res.has_manual_game_feature(short_game_id)
-        use_fever_bridge = self.should_use_fever_bridge(installation)
+        use_fever_bridge = sys.platform == "win32" and self.should_use_fever_bridge(installation)
         if use_fever_bridge:
             from fever_bridge import FeverBridge
             if app_state.fever_bridge is None:
@@ -949,6 +949,14 @@ class Game:
             env = os.environ.copy()
             if proxy_mgr:
                 env.update(proxy_mgr.get_proxy_env())
+            if sys.platform == "darwin" and game_path.lower().endswith(".exe"):
+                from macos_wine import launch
+                try:
+                    launch(installation, start_args, env)
+                except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+                    self.last_start_error = str(error)
+                    return False
+                return True
             cmd = [game_path] + (shlex.split(start_args) if start_args else [])
             subprocess.Popen(cmd, env=env, shell=False)
             return True
@@ -1092,8 +1100,28 @@ class Game:
         """创建通过工具启动游戏的桌面快捷方式。
         
         快捷方式目标为工具启动脚本，参数为 --uri "idvlogin://start?game_id=xxx"，
-        图标来自 icon_source_path（如游戏 exe）或工具的 icon.ico。
+        Windows 图标来自游戏 exe；macOS 使用启动器目录中的游戏图标。
         """
+        if sys.platform == "darwin":
+            from macos_desktop import create_shortcut
+            installation = self.get_installation(installation_id)
+            try:
+                catalog = CloudRes().dynamic_game_catalog.get_game(self.game_id) or {}
+                icon_url = catalog.get("icon") or ""
+                if not icon_url and installation and installation.distribution_id != -1:
+                    launcher = self.get_launcher_data_for_distribution(installation.distribution_id) or {}
+                    icon_url = launcher.get("icon") or launcher.get("logo") or ""
+                _, icon_set = create_shortcut(
+                    f"{self.get_installation_display_name(installation_id)}(IDV-LOGIN)",
+                    self.game_id, installation.installation_id if installation else "",
+                    icon_url=icon_url,
+                )
+                if not icon_set:
+                    self.logger.warning("快捷方式已创建，但未能取得或设置游戏图标；可联网后重新创建")
+                return True
+            except (OSError, ValueError):
+                safe_exception(self.logger, "创建 Mac 游戏快捷方式失败")
+                return False
         if sys.platform != "win32":
             return False
         
@@ -1567,8 +1595,13 @@ class Game:
                 self.logger.error("创建 repair 列表文件失败")
                 return False
 
+        wine_settings = None
+        if sys.platform == "darwin":
+            from macos_wine import settings_for_installation
+            wine_settings = settings_for_installation(installation)
         task_data = {
             "download_root": download_root,
+            "macos_wine": wine_settings,
             "concurrent_files": max_concurrent_files,
             "directories": file_distribution_info.get("directories", []),
             "files": to_update,
@@ -1617,12 +1650,20 @@ class Game:
     def _create_repair_list_file(self, repair_paths: List[str]) -> Optional[str]:
         try:
             workdir = genv.get("FP_WORKDIR", os.getcwd())
+            if sys.platform == "darwin":
+                # The Wine worker runs as the user and cannot enter root's state.
+                from macos_wine import _make_user_directory, user_home
+                workdir = str(_make_user_directory(user_home() / "Library/Application Support/idv-login/wine-download-core"))
             os.makedirs(workdir, exist_ok=True)
             token = base64.urlsafe_b64encode(os.urandom(6)).decode("utf-8").rstrip("=")
             filename = f"repair_{self.game_id}_{int(time.time())}_{token}.txt"
             file_path = os.path.join(workdir, filename)
             with open(file_path, "w", encoding="utf-8") as f:
                 f.write("\n".join(repair_paths))
+            if sys.platform == "darwin" and os.geteuid() == 0:
+                from macos_desktop import desktop_user
+                owner = desktop_user()
+                os.chown(file_path, owner.pw_uid, owner.pw_gid)
             return file_path
         except Exception as e:
             safe_exception(self.logger, "创建repair列表文件失败")
@@ -1630,15 +1671,7 @@ class Game:
 
     def _spawn_download_process(self, task_file_path: str) -> bool:
         try:
-            if getattr(sys, "frozen", False):
-                command = [os.path.abspath(sys.executable), "--download", task_file_path]
-            else:
-                command = [
-                    sys.executable,
-                    os.path.abspath(sys.argv[0]),
-                    "--download",
-                    task_file_path,
-                ]
+            command = genv.get("TOOL_COMMAND") + ["--download", task_file_path]
             script_dir = genv.get("SCRIPT_DIR", os.path.dirname(os.path.abspath(__file__)))
             creationflags = (
                 getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -2047,6 +2080,7 @@ class GameManager:
         installation_id: str = "",
         *,
         game_name: str = "",
+        installation_settings=None,
     ) -> Optional[GameInstallation]:
         if not game_id or not path:
             return None
@@ -2070,6 +2104,8 @@ class GameManager:
                 startup_args=startup_args,
                 installation_id=installation_id,
             )
+            if installation_settings:
+                installation.settings = {**installation.settings, **installation_settings}
             if created_game:
                 self.games[game_id] = game
             # The downloader reopens the recorded installation in another process.

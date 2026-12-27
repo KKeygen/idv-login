@@ -1,0 +1,4 @@
+# External to Python3.framework; keep the upstream signature intact.
+certifi==2026.10.19
+pyobjc-framework-Cocoa==12.2.2
+pyobjc-core==12.2.2
