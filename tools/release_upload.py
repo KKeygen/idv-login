@@ -128,10 +128,10 @@ if __name__=='__main__':
         for file in files:
             fileList.append(os.path.join(root, file))
     try:
-        releaseData["body"]+=('''\n\n### 温馨提示 
-此版本不支持低于Windows 10的系统，如为Windows 7/8用户请勿更新，更新后无法使用。
+        releaseData["body"]+=('''\n\n### Windows 系统要求
+Windows 版不支持低于 Windows 10 的系统；macOS 用户请按上面的 macOS 安装说明操作。
 
-### 下载相关
+### 下载相关（Windows）
 [工具使用教程](https://www.yuque.com/keygen/kg2r5k/izpgpf4g3ecqsbf3)
 点此[下载新版本](https://pan.quark.cn/s/50eb30c7d587)
 

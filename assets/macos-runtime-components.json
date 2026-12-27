@@ -1,0 +1,393 @@
+{
+  "schema_version": 1,
+  "components": {
+    "python": {
+      "filename": "python_recommended_signed-3.12.10.80795.pkg",
+      "sha256": "9047c6f802fb5fa60c95b466a4425263a0eaeeb804f1f42dfa75c3a01db17ff9",
+      "size": 64335244,
+      "source": "https://github.com/macadmins/python/releases/download/v3.12.10.80795/python_recommended_signed-3.12.10.80795.pkg",
+      "chunks": [
+        {
+          "sha256": "93d5dc671cce028ec891b4bcb8e420a1f8a0f986997710799e8ad01de6d36d48",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/062666952d-4c90-47fd-b5ec-1a64aa6a325e.bin",
+          "index": 0
+        },
+        {
+          "sha256": "c0074438520bcebd080a9bf5ed8fd358ce759befecf46b8d4a22c1f12d948b5a",
+          "size": 30780812,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/06498e9ed6-638d-47b1-afe9-0de4547715cf.bin",
+          "index": 1
+        }
+      ]
+    },
+    "wine": {
+      "variant": "arm64",
+      "filename": "MetalSharp-Wine-17.0-arm64.zip",
+      "app_name": "MetalSharp-Wine.app",
+      "min_macos": 27,
+      "sha256": "58cf423adc02731d9ab285d2b47c30d16eb6826c834c2f0e4ba512dba08fe6a9",
+      "size": 1626604585,
+      "source": "https://github.com/metalsharp/MetalSharp-Wine/releases/tag/v17.0",
+      "chunks": [
+        {
+          "sha256": "0571423479e802ebadc354e86119a8994cd900b212a502163b32050c34fe285f",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/087cfa8969-042e-4345-9d5b-e8628491d511.bin",
+          "index": 0
+        },
+        {
+          "sha256": "a91f7ac2e2082ec687b3b29d676c54409423444d7e8c56a2d55b7da37b4c5650",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/08003138b7-978c-4f28-93a1-560f02ef6754.bin",
+          "index": 1
+        },
+        {
+          "sha256": "5dfe80c7f2cd12579e8d9aa779a39c6e1c598b43024334c43b95c48d9121a3ba",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/083e8d46e8-95d6-4674-8292-1e2d01cf94b3.bin",
+          "index": 2
+        },
+        {
+          "sha256": "884a29227ea52d4562e3e6aaf7a39b23b6dad6601a72753b9bc2678818997ebd",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/10d7bfea14-7715-4450-87fd-1ce703cb622b.bin",
+          "index": 3
+        },
+        {
+          "sha256": "233033ed07f6f28fadfb878df1a35d35e03ea7d87a27fa9805db1809f855bc4c",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/10b8e11af4-740d-4be6-ac11-7048f7a1cd5a.bin",
+          "index": 4
+        },
+        {
+          "sha256": "54825c5f45e81b457b169d8caad52bec8f227cad41ef0c66a5457b46ffd2917a",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/1011c4a6b7-ec64-465e-a5f9-2790ab4a7bfe.bin",
+          "index": 5
+        },
+        {
+          "sha256": "647269d35981ce9b61e07a7509198765092bbb8885959f789c7b69a6028d9c22",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/14d2abb7b1-50ae-4124-ac5d-f3564722d9bb.bin",
+          "index": 6
+        },
+        {
+          "sha256": "28dd8bd993dfe8212502995f3eba9f8b8c8b9ecd286571a128ac48b1f9ac99a1",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/142466bb2f-c508-4168-b6ab-b288bd3886aa.bin",
+          "index": 7
+        },
+        {
+          "sha256": "3f82038c861812260813d2dda6b44bc83ff01640fae72ebff1e3b4ad86eb597a",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/147d1e491c-61ae-43c3-8632-3632918c14cf.bin",
+          "index": 8
+        },
+        {
+          "sha256": "2fb3020dfa07f374f49d746384bb78d192eb88bc3f5030e684ced80c64f4bd8b",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/14ce69dadd-4bfe-4aea-8024-9a9c64845154.bin",
+          "index": 9
+        },
+        {
+          "sha256": "e8e63ae2481dd817ad89a8477d44331b295aae7ffa4c59a87da7ea0b7540295a",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/14cb92cf1b-0db7-4352-9944-168d8dcdf108.bin",
+          "index": 10
+        },
+        {
+          "sha256": "b3fd23ecd69ea3e179f93176589155fc03b89b3366abde9dc6627b7423097c1b",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/145dff670e-83d4-4b8f-bc33-d94abdadf5e2.bin",
+          "index": 11
+        },
+        {
+          "sha256": "83f882243f7ef477388917efc62d56fe3218ab7a5686290f2b9e4bb5ed48905c",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/1831346cf1-bbad-4187-ac91-19721687d8e9.bin",
+          "index": 12
+        },
+        {
+          "sha256": "ab2305f33a2f79bad9ef2af46a00e48d2513d4cc4c793c470b6dd78bbeb470e5",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/18e5955e94-8f91-4a83-ba22-f08cdd678132.bin",
+          "index": 13
+        },
+        {
+          "sha256": "5e546ae75d39131dcdcfc317e18e868602d7399d8c2a4842023e109bb673467c",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/1827852f7d-3e44-4567-813f-3c980d469ad3.bin",
+          "index": 14
+        },
+        {
+          "sha256": "99fcc7fee17c297f298391de094842829199c2b13e0b38457fb8822d975d0055",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/18205aec23-ac5a-4a11-a8d2-a9a5e6ee3d41.bin",
+          "index": 15
+        },
+        {
+          "sha256": "99fe9951f4bda34884abee5c8f14b7d9aa6391c11cafc0e1012ae9b806557d15",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/18a5839f7b-a852-480c-83fd-957d26d8a68d.bin",
+          "index": 16
+        },
+        {
+          "sha256": "e27b9e849c797162b049dd93a9caa8d136234e9747771edb398e944e99686826",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/18825bd8cc-e67f-41e1-b1fe-fc7cfb36b869.bin",
+          "index": 17
+        },
+        {
+          "sha256": "e79920219f62c0a7fff512485ab4c6b572e50725147cc4d4aeefed0f38a2acd4",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/2262ab2647-4a18-4731-b3f5-6b4612e87a31.bin",
+          "index": 18
+        },
+        {
+          "sha256": "7418db6dc347513dae05b81fe207e943c1f518b9b6db8d3354bed364bc1dbed3",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/233d110b80-9bd9-4604-87da-6f307b34edf6.bin",
+          "index": 19
+        },
+        {
+          "sha256": "0d12ef7858b82524af1cc63cfd5d7455105edd3766365b7568595e55a76baec9",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/237767bfec-7a07-4c9f-b0f5-53bf1b735203.bin",
+          "index": 20
+        },
+        {
+          "sha256": "87d30c2e4f77e4963ef79fc19c5dba6979bbbb88027609dface5d9f3da43632d",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/235231198b-0d33-45dd-8bac-4e9e32419f0d.bin",
+          "index": 21
+        },
+        {
+          "sha256": "46c026172880a473498e859ecb090a85540ff57836699341315ca3ff1903fde8",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/23b0424cc0-88d4-4112-9ae0-f2a40f50889a.bin",
+          "index": 22
+        },
+        {
+          "sha256": "807ff028363dea6a22befd38a39451545fe6b95b4a9c01aad260fe010b5b594b",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/23cc431414-cc2f-4a40-827b-7d053a10da40.bin",
+          "index": 23
+        },
+        {
+          "sha256": "3bef17cd2140adb7d47de64d9d5e9823d777aec484042490300350d440b2f08b",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/270ba6e7fc-fee0-43db-8063-de1bec5c4237.bin",
+          "index": 24
+        },
+        {
+          "sha256": "f5aa536f8d30e4d7c46a0cd48b84282c29b81570345b7101dead15399eb76d14",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/2791af503e-372d-4f0e-97cd-1bb6577460df.bin",
+          "index": 25
+        },
+        {
+          "sha256": "8987ed01adc256198d80660a9de3afa6f68b5f992822670cbd6564a7e01f64db",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/27884521f7-cb11-48fb-949b-d59ca1e45185.bin",
+          "index": 26
+        },
+        {
+          "sha256": "41f5b53039e140eef0094994ec26b131f4ade73ea278383b57abd4fc797fdd92",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/270703a4fc-afbd-47a7-a924-19b4d387abd4.bin",
+          "index": 27
+        },
+        {
+          "sha256": "8fe4f14777685ea8f625ea3f0e3e4e70565ae86cf5129fb99837eea1266b4810",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/28ae0e2023-feeb-4050-b55a-2315940c4fd5.bin",
+          "index": 28
+        },
+        {
+          "sha256": "be65e58c32d90915d2a1b44b3b8b59bf9cf2f6de354f99dd93af70a61f4a4ca2",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/286f47f36b-70ab-47bb-91c4-3129db634126.bin",
+          "index": 29
+        },
+        {
+          "sha256": "a7dd12aa3f350d535fc56537f67fce381b6c14ad35effabc63593bb3753bc2c7",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/32b586b55b-eeb5-46d9-a6ab-10894ef7e4f4.bin",
+          "index": 30
+        },
+        {
+          "sha256": "19e8e1e7c847cf0a93ba540399d2aee2eb55453ff5b5be875572e5300fef9775",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/3293fefa00-3428-401a-86d0-79c0f64ac724.bin",
+          "index": 31
+        },
+        {
+          "sha256": "c022f1a182eb9beffbc7edaeb24b258a8ac188da522d6b328e09069729382b0a",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/328de472f4-3cd6-43f4-81f8-73927977e899.bin",
+          "index": 32
+        },
+        {
+          "sha256": "7b791ccbedcf9723c8d4fedce05dfeeda05ccb43edaf2125f5ec36731d2809fe",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/32345221cf-55b2-4804-98e8-e083dad14409.bin",
+          "index": 33
+        },
+        {
+          "sha256": "fa47ffad1eb4adc3ac47badb3b83871d50b5192f59206cc82e3c9048631a43ce",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/32198993f6-7f15-471d-aa78-0c530ebcaf25.bin",
+          "index": 34
+        },
+        {
+          "sha256": "486c8f9ec810f17fe7554bfc84f15ef636b1ee83805fc5c808cb84b1c629b926",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/32e3467ea4-a1dd-455f-8987-657eccb4f106.bin",
+          "index": 35
+        },
+        {
+          "sha256": "6465077ab0e607bc225b75743616beafb7868443b358f9394c63a7ad7c76b68d",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/362243c02e-b93d-4190-8594-c476cb16f0ec.bin",
+          "index": 36
+        },
+        {
+          "sha256": "3dc32602600103fe6b341a8a866ff29cad851bace4b2eac88514710cad5348d5",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/3632beb845-1b47-406e-9c60-4e72aa60db53.bin",
+          "index": 37
+        },
+        {
+          "sha256": "e5b07bfb705feffc2c25b40eab9713bd3f6e586c18af59bb3d6850441f914f5d",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/36ab908896-c7e8-4bbd-af6a-5e5079f9f84d.bin",
+          "index": 38
+        },
+        {
+          "sha256": "af11b89fc20fcccf95e26cd025dcf129ded1ec4c505a453dd02940c95409311e",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/36d31a3377-d58e-4a97-ae5c-e513acea5e21.bin",
+          "index": 39
+        },
+        {
+          "sha256": "4d4659a9f895826e53d7fcee7f0f662f8a9b1cd3082e0217428a9254c38982dc",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/364eb15702-a3f1-4ff4-a4fb-7caf3d1fdbb1.bin",
+          "index": 40
+        },
+        {
+          "sha256": "de9243d2c05ed83cfdd6011ccc432dab79c0e096b4006ea3ff508d3259c7751e",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/37d547050e-c118-467f-bbee-453ee03700a5.bin",
+          "index": 41
+        },
+        {
+          "sha256": "97f5500e5dab2d4df57b2a2e9da0099642f290bdd4a13cdb040a8a845281b7bd",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/40fc16b1b4-bf19-41a6-9523-bc1b92276dd4.bin",
+          "index": 42
+        },
+        {
+          "sha256": "3760f0dc3ebacc8067aef2c19536b0726d4f9095c995b379c3994b5d1e6249e1",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/401823146b-054a-4f15-a9ce-f7ea2aa5189d.bin",
+          "index": 43
+        },
+        {
+          "sha256": "ef7b42c0f0ce31a6e1ffe77995438c95f29cb7b639c25d4188ce7da067e865db",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/403d89978c-c1e2-4161-84db-b400a05c54b8.bin",
+          "index": 44
+        },
+        {
+          "sha256": "3356d69d59750f38fbaf1e02ee27463f2947677f328cadb07e1c2d575d269f7d",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/4023d8eb0a-2468-423e-81b7-c628ec464de9.bin",
+          "index": 45
+        },
+        {
+          "sha256": "752311cc97e67e34f44875b5e410af706ffa2913d62131e298f492fb76fa110d",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/40399bc620-f57f-44b3-a4b6-7afce822231e.bin",
+          "index": 46
+        },
+        {
+          "sha256": "15e254bd23e28ceefa8f95b6586f89a5847e155a36073535b5db2c5fcfa3aefa",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/40c5b41c65-d932-45f2-9c4e-cf076450a47c.bin",
+          "index": 47
+        },
+        {
+          "sha256": "bbafa64cceb69a155bce650e056543f033433f761479b2d09560750daa4e0975",
+          "size": 15991849,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/44ecbbd1ae-049d-42d3-8bcf-863ee676bd71.bin",
+          "index": 48
+        }
+      ],
+      "expanded_size": 3878726790
+    },
+    "deps": {
+      "filename": "python-deps.zip",
+      "expanded_size": 710562690,
+      "python_version": "3.12.10",
+      "architecture": "arm64",
+      "sha256": "a233b61d5548ea9a9890777eb5a58dd4631c5c20c9f48aee268a2d3437b6ffa3",
+      "size": 251916953,
+      "chunks": [
+        {
+          "sha256": "2c078acf29bec07a732888c727b2a9aa506363ab094a4f36817c0b4b21dcc3fb",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/454515e73c-0d33-4dad-a0ec-245a759cb1c5.bin",
+          "index": 0
+        },
+        {
+          "sha256": "66087d3971967f88cfcc6a69816c56c4c158313a8d722705b622c13a7e6a785c",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/458560f993-077f-491b-a54a-6697952162c9.bin",
+          "index": 1
+        },
+        {
+          "sha256": "7c94259c6864d5c3968304e558f52ae628509c8d9394d6c77f865e713ed2efe1",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/459f161931-e968-4f38-8fd8-3980a68bba01.bin",
+          "index": 2
+        },
+        {
+          "sha256": "1f0d734f60eea7abfd7595a41295f5fd5d4c01d63e26596c54288fccfc8fc7c5",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/45c9e52955-01a6-4a5b-b9df-b21ff89526c8.bin",
+          "index": 3
+        },
+        {
+          "sha256": "82bb042a070c6000caef3b04cb1e2a430bcc71bb1d4d6af3ae63e6212aa926a5",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/45f32a50e8-502a-4300-be3d-0287ffad562b.bin",
+          "index": 4
+        },
+        {
+          "sha256": "f1bd56f81f21c6064e2de6c1621e633cd461063a2bfe9ed34ab6bfd09825cef0",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/45fe16a5a6-c2b4-4f6d-b82f-89d8f7050c9c.bin",
+          "index": 5
+        },
+        {
+          "sha256": "8c35972f293f700f39a97a4661b7518e5d3a4f0670d59c025fe88d229a21338d",
+          "size": 33554432,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/493cf9fe2d-70d2-4ffd-9370-4d139ed036b3.bin",
+          "index": 6
+        },
+        {
+          "sha256": "a54f000d4b61a2a8df7988cde1adb2bb68fb9b8320ba8d96da22580f4fda680b",
+          "size": 17035929,
+          "url": "https://bj.download.cycore.cn/cyejiaxiao/2026/12/26/15/4943884ade-867b-4725-be4e-14a280a474af.bin",
+          "index": 7
+        }
+      ],
+      "requirements_sha256": {
+        "requirements.txt": "de9baa65cbc9140ec3aa53d3414b389d71bb09b049b073eeba70947671e9851f",
+        "tools/requirements-macos.txt": "7cbc8174743da54a4ef3b978bdfc95a7a942657e273e4fad380d5aee3dea66b8"
+      }
+    }
+  }
+}

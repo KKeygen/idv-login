@@ -73,9 +73,22 @@ jobs:
             });
             if (data.draft) throw new Error('Cannot sync a draft release.');
             const names = data.assets.map(asset => asset.name);
+            const installer = data.assets.find(asset => asset.name === 'run-mac-staging.sh');
+            const code = data.assets.find(asset => asset.name === `idv-login-${tag}-mac-code.zip`);
             if (!names.some(name => name.endsWith('.exe')) ||
-                !names.some(name => name.endsWith('-mac'))) {
+                !(installer && code) && !names.some(name => name.endsWith('-mac'))) {
               throw new Error('Windows or macOS release asset is missing.');
+            }
+            if (installer && code && !(data.body || '').includes('### macOS 安装说明')) {
+              const body = (data.body || '') + [
+                '', '', '### macOS 安装说明', '',
+                '适用于 Apple Silicon Mac；系统版本要求见[macOS 教程](https://docs.snakekiss.com/macos/)。', '',
+                `1. 下载本版本的[安装脚本](${installer.browser_download_url})和[工具代码 ZIP](${code.browser_download_url})，ZIP 不要解压。`,
+                '2. 打开终端，输入 `bash `（后面留一个空格），拖入安装脚本，回车；按提示输入电脑管理员密码，再拖入代码 ZIP。',
+                '3. 安装器会校验文件并自动下载 Python、Wine 和依赖。完成后打开桌面的 `IDV-LOGIN.command`，在工具中导入或下载游戏。', '',
+                '升级前先退出旧工具。迁移范围及旧版安装方法见教程；确认账号和游戏记录齐全前，请保留旧数据。'
+              ].join('\n');
+              await github.rest.repos.updateRelease({...context.repo, release_id: data.id, body});
             }
             core.setOutput('tag', data.tag_name);
 
@@ -87,7 +100,7 @@ jobs:
           RELEASE_TAG: ${{ steps.selected_release.outputs.tag }}
         run: |
           mkdir -p tmps
-          gh release download "$RELEASE_TAG" --dir tmps --pattern '*.exe' --pattern '*-mac' --pattern '*.zip'
+          gh release download "$RELEASE_TAG" --dir tmps --pattern '*.exe' --pattern '*-mac' --pattern '*.zip' --pattern '*.sh'
 
       - name: Create compressed archives
         if: ${{ !inputs.skip_quark_upload }}
@@ -112,8 +125,11 @@ jobs:
             echo "Created 最新版-${current_date}.zip"
           fi
           
-          # 压缩所有mac文件
-          if ls *mac 1> /dev/null 2>&1; then
+          # 新版把配套 SH 与代码 ZIP 放在一起；旧版本保留原同步方式。
+          if [ -f run-mac-staging.sh ]; then
+            zip -j "MacOSVer（只在苹果电脑上使用，一般人不要下！）.zip" run-mac-staging.sh *-mac-code.zip
+            rm -- *-mac-code.zip
+          elif ls *mac 1> /dev/null 2>&1; then
             zip -r "MacOSVer（只在苹果电脑上使用，一般人不要下！）.zip" *mac
             echo "Created MacOSVer（只在苹果电脑上使用，一般人不要下！）.zip"
           fi

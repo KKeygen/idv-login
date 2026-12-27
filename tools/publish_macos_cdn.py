@@ -30,9 +30,9 @@ def write_json(path, data):
     temporary.replace(path)
 
 
-def publish(bundle, manifest_path, output, adapter):
+def publish(bundle, manifest_path, output, adapter=None):
     bundle, output = Path(bundle).resolve(), Path(output).resolve()
-    adapter = Path(adapter).resolve(strict=True)
+    adapter = Path(adapter).resolve(strict=True) if adapter else None
     original = json.loads(Path(manifest_path).read_text())
     if original['schema_version'] != 1:
         raise ValueError('Use the staging bundle and manifest from build_macos_portable.py')
@@ -57,43 +57,47 @@ def publish(bundle, manifest_path, output, adapter):
             raise ValueError('Build is missing cdn_download.py; rebuild the staging bundle')
         records = json.loads((app / 'verification.json').read_text())
 
-        deps = work / 'python-deps.zip'
-        subprocess.run(['/usr/bin/ditto', '-c', '-k', '--keepParent', str(app / 'deps'), str(deps)], check=True)
-        shutil.rmtree(app / 'deps')
-        components = {}
-        for kind in ('python', 'wine', 'deps'):
-            metadata = dict(entry[kind]) if kind != 'deps' else {'filename': deps.name, 'sha256': digest(deps)}
-            print(f'Publishing {metadata["filename"]}', flush=True)
-            stream = archive.open('idv-login/packages/' + metadata['filename']) if kind != 'deps' else deps.open('rb')
-            whole, chunks, size = hashlib.sha256(), [], 0
-            with stream:
-                while data := stream.read(CHUNK_SIZE):
-                    whole.update(data)
-                    size += len(data)
-                    sha = hashlib.sha256(data).hexdigest()
-                    receipt = receipts.get(sha)
-                    if receipt is None:
-                        part = work / 'chunk.bin'
-                        part.write_bytes(data)
-                        result = subprocess.run(['node', str(adapter), '--file', str(part), '--file-ext', 'bin', '--verify'],
-                                                capture_output=True, text=True, timeout=900, check=True)
-                        result = json.loads(result.stdout)
-                        verified = result.get('verify', {})
-                        if verified.get('matches') is not True or verified.get('sha256') != sha:
-                            raise ValueError('CDN round-trip verification failed; rerun to resume')
-                        receipt = {'sha256': sha, 'size': len(data), 'url': result['url']}
-                    url = urlsplit(receipt['url'])
-                    if (receipt['sha256'] != sha or receipt['size'] != len(data)
-                            or url.scheme != 'https' or not url.hostname or url.username or url.password):
-                        raise ValueError('Invalid upload receipt')
-                    if sha not in receipts:
-                        receipts[sha] = receipt
-                        write_json(receipts_path, receipts)
-                    chunks.append(dict(receipt, index=len(chunks)))
-                    print(f'  chunk {len(chunks)} verified', flush=True)
-            if not chunks or whole.hexdigest() != metadata['sha256'] or metadata.get('size', size) != size:
-                raise ValueError(f'{kind} component does not match the build manifest')
-            components[kind] = dict(metadata, size=size, chunks=chunks)
+        components = entry.get('components')
+        if components is None:
+            deps = work / 'python-deps.zip'
+            subprocess.run(['/usr/bin/ditto', '-c', '-k', '--keepParent', str(app / 'deps'), str(deps)], check=True)
+            shutil.rmtree(app / 'deps')
+            components = {}
+            if adapter is None:
+                raise ValueError('New runtimes require --upload-adapter; use --reuse-runtime when building to avoid uploads')
+            for kind in ('python', 'wine', 'deps'):
+                metadata = dict(entry[kind]) if kind != 'deps' else dict(entry['deps'], sha256=digest(deps))
+                print(f'Publishing {metadata["filename"]}', flush=True)
+                stream = archive.open('idv-login/packages/' + metadata['filename']) if kind != 'deps' else deps.open('rb')
+                whole, chunks, size = hashlib.sha256(), [], 0
+                with stream:
+                    while data := stream.read(CHUNK_SIZE):
+                        whole.update(data)
+                        size += len(data)
+                        sha = hashlib.sha256(data).hexdigest()
+                        receipt = receipts.get(sha)
+                        if receipt is None:
+                            part = work / 'chunk.bin'
+                            part.write_bytes(data)
+                            result = subprocess.run(['node', str(adapter), '--file', str(part), '--file-ext', 'bin', '--verify'],
+                                                    capture_output=True, text=True, timeout=900, check=True)
+                            result = json.loads(result.stdout)
+                            verified = result.get('verify', {})
+                            if verified.get('matches') is not True or verified.get('sha256') != sha:
+                                raise ValueError('CDN round-trip verification failed; rerun to resume')
+                            receipt = {'sha256': sha, 'size': len(data), 'url': result['url']}
+                        url = urlsplit(receipt['url'])
+                        if (receipt['sha256'] != sha or receipt['size'] != len(data)
+                                or url.scheme != 'https' or not url.hostname or url.username or url.password):
+                            raise ValueError('Invalid upload receipt')
+                        if sha not in receipts:
+                            receipts[sha] = receipt
+                            write_json(receipts_path, receipts)
+                        chunks.append(dict(receipt, index=len(chunks)))
+                        print(f'  chunk {len(chunks)} verified', flush=True)
+                if not chunks or whole.hexdigest() != metadata['sha256'] or metadata.get('size', size) != size:
+                    raise ValueError(f'{kind} component does not match the build manifest')
+                components[kind] = dict(metadata, size=size, chunks=chunks)
 
         # No source changes or second compilation: keep the build's verification records.
         code = work / f'idv-login-{entry["version"]}-mac-code.zip'
@@ -111,6 +115,7 @@ def publish(bundle, manifest_path, output, adapter):
         script.replace(output / script.name)
         write_json(output / (code.stem + '.verification.json'), records)
         write_json(output / 'macos-runtime-manifest.json', manifest)
+        write_json(output / 'macos-runtime-components.json', {'schema_version': 1, 'components': components})
         print(f'Ready: {output / code.name}', flush=True)
 
 
@@ -119,6 +124,6 @@ if __name__ == '__main__':
     parser.add_argument('--bundle', required=True)
     parser.add_argument('--manifest', required=True)
     parser.add_argument('--output', required=True)
-    parser.add_argument('--upload-adapter', required=True)
+    parser.add_argument('--upload-adapter', help='Only needed when publishing new runtime components')
     args = parser.parse_args()
     publish(args.bundle, args.manifest, args.output, args.upload_adapter)

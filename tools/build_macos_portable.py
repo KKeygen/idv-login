@@ -15,6 +15,8 @@ import tempfile
 import urllib.request
 import zipfile
 
+from macos_cdn_download import download, validate
+
 PYTHON_URL = "https://github.com/macadmins/python/releases/download/v3.12.10.80795/python_recommended_signed-3.12.10.80795.pkg"
 PYTHON_SHA256 = "9047c6f802fb5fa60c95b466a4425263a0eaeeb804f1f42dfa75c3a01db17ff9"
 ROOT = Path(__file__).resolve().parents[1]
@@ -72,7 +74,7 @@ def run(*command, **kwargs):
     subprocess.run([str(item) for item in command], check=True, **kwargs)
 
 
-def build(output, version, package=None, wine_zip=None, allow_dirty=False):
+def build(output, version, package=None, wine_zip=None, allow_dirty=False, reuse_runtime=None, cache=None):
     if sys.platform != "darwin" or platform.machine() != "arm64":
         raise SystemExit("Build on an Apple Silicon Mac using native arm64 Python")
     if not re.fullmatch(r'v?\d+\.\d+\.\d+-(?:beta|rc|stable)(?:[.-]\d+)?(?:\+[\w.-]+)?', version):
@@ -82,17 +84,40 @@ def build(output, version, package=None, wine_zip=None, allow_dirty=False):
         raise ValueError("Commit application changes before building a release; use a dev version for local checks")
     output = Path(output).resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
-    wine_zip = Path(wine_zip).resolve(strict=True)
-    wine_hash = digest(wine_zip)
-    if wine_hash not in WINE_RELEASES:
-        raise ValueError("Wine ZIP is not an approved unmodified MetalSharp 17.0 release")
-    wine = dict(WINE_RELEASES[wine_hash], sha256=wine_hash, size=wine_zip.stat().st_size,
-                source="https://github.com/metalsharp/MetalSharp-Wine/releases/tag/v17.0")
-    with zipfile.ZipFile(wine_zip) as archive:
-        wine_expanded = sum(item.file_size for item in archive.infolist())
+    components = None
+    if reuse_runtime:
+        catalog = json.loads(Path(reuse_runtime).read_text())
+        if catalog['schema_version'] != 1:
+            raise ValueError('Unsupported runtime catalog')
+        components = catalog['components']
+        for component in components.values():
+            validate(component)
+        requirements = {name: digest(ROOT / name) for name in ('requirements.txt', 'tools/requirements-macos.txt')}
+        if components['deps']['requirements_sha256'] != requirements:
+            raise ValueError('Dependencies changed; update the published runtime catalog before releasing')
+        if components['python']['sha256'] != PYTHON_SHA256:
+            raise ValueError('Published Python does not match the pinned runtime')
+        if (components['deps']['python_version'], components['deps']['architecture']) != ('3.12.10', 'arm64'):
+            raise ValueError('Published dependencies do not match this interpreter/architecture')
+        wine = components['wine']
+        if any(wine.get(key) != value for key, value in WINE_RELEASES[wine['sha256']].items()):
+            raise ValueError('Published Wine does not match the approved runtime')
+        wine_expanded = wine['expanded_size']
+    else:
+        wine_zip = Path(wine_zip).resolve(strict=True)
+        wine_hash = digest(wine_zip)
+        if wine_hash not in WINE_RELEASES:
+            raise ValueError("Wine ZIP is not an approved unmodified MetalSharp 17.0 release")
+        wine = dict(WINE_RELEASES[wine_hash], sha256=wine_hash, size=wine_zip.stat().st_size,
+                    source="https://github.com/metalsharp/MetalSharp-Wine/releases/tag/v17.0")
+        with zipfile.ZipFile(wine_zip) as archive:
+            wine_expanded = sum(item.file_size for item in archive.infolist())
+        wine["expanded_size"] = wine_expanded
     with tempfile.TemporaryDirectory(prefix="idv-macos-build-") as scratch:
         work = Path(scratch)
-        package = Path(package).resolve() if package else work / "python.pkg"
+        cache = Path(cache).resolve() if cache else work / 'downloads'
+        package = (download(components['python'], cache) if components else
+                   Path(package).resolve() if package else work / "python.pkg")
         if not package.is_file():
             urllib.request.urlretrieve(PYTHON_URL, package)
         if digest(package) != PYTHON_SHA256:
@@ -111,12 +136,16 @@ def build(output, version, package=None, wine_zip=None, allow_dirty=False):
             framework / "Versions/Current/Resources/Python.app")
         python = framework / "Versions/Current/bin/python3"
         environment = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PYTHONPYCACHEPREFIX=str(work / "cache"))
-        run(python, "-I", "-B", "-m", "pip", "install", "--disable-pip-version-check",
-            "--target", app / "deps", "-r", ROOT / "requirements.txt", "-r", ROOT / "tools/requirements-macos.txt",
-            "--report", app / "dependency-report.json",
-            env=environment)
+        if components:
+            deps_zip = download(components['deps'], cache)
+            run('/usr/bin/ditto', '-x', '-k', deps_zip, app)
+        else:
+            run(python, "-I", "-B", "-m", "pip", "install", "--disable-pip-version-check",
+                "--target", app / "deps", "-r", ROOT / "requirements.txt", "-r", ROOT / "tools/requirements-macos.txt",
+                "--report", app / "dependency-report.json",
+                env=environment)
         shutil.copytree(ROOT / "src", app / "src", ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
-        shutil.copytree(ROOT / "assets", app / "assets", ignore=shutil.ignore_patterns("macos-runtime-manifest.json"))
+        shutil.copytree(ROOT / "assets", app / "assets", ignore=shutil.ignore_patterns("macos-runtime-manifest.json", "macos-runtime-components.json"))
         for license_file in ROOT.glob("LICENSE*"):
             if license_file.is_dir():
                 shutil.copytree(license_file, app / license_file.name)
@@ -153,8 +182,16 @@ def build(output, version, package=None, wine_zip=None, allow_dirty=False):
         (app / "packages").mkdir()
         shutil.copy2(ROOT / "run-mac-staging.sh", app / "packages/run-mac-staging.sh")
         python_name = PYTHON_URL.rsplit("/", 1)[-1]
-        stage_archive(package, app / "packages" / python_name)
-        stage_archive(wine_zip, app / "packages" / wine["filename"])
+        deps_metadata = {
+            'filename': 'python-deps.zip', 'python_version': '3.12.10', 'architecture': 'arm64',
+            'expanded_size': sum(p.stat().st_size for p in (app / 'deps').rglob('*') if p.is_file()),
+            'requirements_sha256': {name: digest(ROOT / name) for name in ('requirements.txt', 'tools/requirements-macos.txt')},
+        }
+        if components:
+            shutil.rmtree(app / 'deps')
+        else:
+            stage_archive(package, app / "packages" / python_name)
+            stage_archive(wine_zip, app / "packages" / wine["filename"])
         expanded_app = sum(p.stat().st_size for p in app.rglob("*") if p.is_file())
         archive_stage = output.with_suffix(".zip.building")
         try:
@@ -169,9 +206,13 @@ def build(output, version, package=None, wine_zip=None, allow_dirty=False):
             "installation_space_bytes": expanded_app + expanded_python * 2 + wine_expanded + 512 * 1024**2,
             "python": {"filename": python_name, "sha256": PYTHON_SHA256,
                        "size": package.stat().st_size, "source": PYTHON_URL},
-            "wine": wine,
+            "wine": wine, "deps": deps_metadata,
             "commit": commit, "development_build": dirty,
         }
+        if components:
+            entry['components'] = components
+            entry['installation_space_bytes'] += (sum(item['size'] for item in components.values())
+                                                   + components['deps']['expanded_size'])
         # The publisher emits the distribution manifest and installer from this snapshot.
         manifest = {"schema_version": 1, "bundles": [entry]}
         manifest_text = json.dumps(manifest, ensure_ascii=False, indent=2) + "\n"
@@ -187,7 +228,10 @@ if __name__ == "__main__":
     parser.add_argument("--output", required=True)
     parser.add_argument("--version", required=True)
     parser.add_argument("--python-pkg")
-    parser.add_argument("--wine-zip", required=True)
+    runtime = parser.add_mutually_exclusive_group(required=True)
+    runtime.add_argument("--wine-zip", help="Build new dependencies for upload")
+    runtime.add_argument("--reuse-runtime", help="Build code using an already published runtime catalog")
+    parser.add_argument("--cache", help="Reuse verified Python/dependency downloads")
     parser.add_argument("--allow-dirty", action="store_true", help="Allow a user-authorized local test build with a stable version")
     args = parser.parse_args()
-    build(args.output, args.version, args.python_pkg, args.wine_zip, args.allow_dirty)
+    build(args.output, args.version, args.python_pkg, args.wine_zip, args.allow_dirty, args.reuse_runtime, args.cache)
