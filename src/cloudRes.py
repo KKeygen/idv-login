@@ -4,12 +4,13 @@ import queue
 import time
 import hashlib
 import os
+import json
+import hashlib
+import re
 import queue
+import sys
 import threading
 import time
-import sys
-import json
-import re
 import requests
 from envmgr import genv
 from logutil import setup_logger
@@ -159,11 +160,11 @@ class CloudRes:
     def __init__(self, urls=[], cache_dir='./'):
         # 防止重复初始化
         if not self._initialized:
-            # On macOS, hotfixmgr was imported before the overlay hook was installed.
+            # The macOS packaged entry point imports hotfixmgr before its overlay hook.
             if sys.platform == 'darwin' and getattr(sys, 'frozen', False):
                 import importlib
                 import hotfixmgr
-                if 'hotfixmgr' in getattr(hotfixmgr, '_get_active_overlay_paths', lambda: {})():
+                if 'hotfixmgr' in hotfixmgr._get_active_overlay_paths():
                     importlib.reload(hotfixmgr)
             self.urls = urls
             self.cache_dir = cache_dir
@@ -195,6 +196,60 @@ class CloudRes:
 
     def fetch_json_from_url(self, urls=None, snapshot=None):
         return self._fetch_verified_json(urls, snapshot)
+
+    def _fetch_verified_json(self, urls=None, snapshot=None):
+        """Use only validators tied to the exact, previously verified cache."""
+        import base64
+        cache, local_data = snapshot if snapshot is not None else (self._verified_payload, self.local_data)
+        current_version = local_data.get('lastModified', 0)
+        cached_bytes = base64.b64decode(cache['payload'], validate=True) if cache else None
+        current_payload = canonical_cloud_config(cached_bytes)[1] if cached_bytes else None
+        cached_hash = hashlib.sha256(cached_bytes).hexdigest() if cached_bytes else None
+        validators = cache.get('validators', {}) if cache else {}
+        if not isinstance(validators, dict):
+            validators = {}
+        for url in self.urls if urls is None else urls:
+            try:
+                meta = validators.get(url, {})
+                etag = (meta.get('etag') if isinstance(meta, dict)
+                        and meta.get('payload_sha256') == cached_hash else None)
+                headers = {'If-None-Match': etag} if cached_bytes and isinstance(etag, str) and etag else {}
+                response = self.session.get(url, timeout=60, verify=should_verify_ssl(), headers=headers)
+                if getattr(response, 'status_code', 200) == 304:
+                    if headers:
+                        return (_NOT_MODIFIED, None)
+                    # A 304 without a matching validated cache is unusable.
+                    response = self.session.get(url, timeout=60, verify=should_verify_ssl(), headers={})
+                    if getattr(response, 'status_code', 200) == 304:
+                        continue
+                response.raise_for_status()
+                payload = response.content
+                if not verify_cloud_config(payload, trusted_keyring=self._trusted_keyring):
+                    continue
+                data = json.loads(payload)
+                version = data.get('lastModified')
+                if type(version) is not int or version <= 0:
+                    continue
+                if version < current_version:
+                    continue
+                if version == current_version and current_payload != canonical_cloud_config(payload)[1]:
+                    continue
+                # Store the ETag alongside the exact bytes it describes.
+                etag = getattr(response, 'headers', {}).get('ETag')
+                candidate = {'payload': base64.b64encode(payload).decode('ascii')}
+                kept = dict(validators) if payload == cached_bytes else {}
+                if isinstance(etag, str) and etag:
+                    kept[url] = {'etag': etag, 'payload_sha256': hashlib.sha256(payload).hexdigest()}
+                else:
+                    kept.pop(url, None)
+                if kept:
+                    candidate['validators'] = kept
+                if version == current_version:
+                    return (_NOT_MODIFIED, candidate if candidate != cache else None)
+                return (_MODIFIED, (data, candidate))
+            except (requests.RequestException, ValueError, UnicodeError) as e:
+                logger.debug(f'获取已签名云配置失败: {type(e).__name__}')
+        return (_ERROR, None)
 
     def load_local_cache(self):
         import base64
@@ -561,57 +616,3 @@ class CloudRes:
             cmp_game_id(item, str(shortGameId))
             for item in self.should_start_from_exe_path()
         )
-
-    def _fetch_verified_json(self, urls=None, snapshot=None):
-        """Use only validators tied to the exact, previously verified cache."""
-        import base64
-        cache, local_data = snapshot if snapshot is not None else (self._verified_payload, self.local_data)
-        current_version = local_data.get('lastModified', 0)
-        cached_bytes = base64.b64decode(cache['payload'], validate=True) if cache else None
-        current_payload = canonical_cloud_config(cached_bytes)[1] if cached_bytes else None
-        cached_hash = hashlib.sha256(cached_bytes).hexdigest() if cached_bytes else None
-        validators = cache.get('validators', {}) if cache else {}
-        if not isinstance(validators, dict):
-            validators = {}
-        for url in self.urls if urls is None else urls:
-            try:
-                meta = validators.get(url, {})
-                etag = (meta.get('etag') if isinstance(meta, dict)
-                        and meta.get('payload_sha256') == cached_hash else None)
-                headers = {'If-None-Match': etag} if cached_bytes and isinstance(etag, str) and etag else {}
-                response = self.session.get(url, timeout=60, verify=should_verify_ssl(), headers=headers)
-                if getattr(response, 'status_code', 200) == 304:
-                    if headers:
-                        return (_NOT_MODIFIED, None)
-                    # A 304 without a matching validated cache is unusable.
-                    response = self.session.get(url, timeout=60, verify=should_verify_ssl(), headers={})
-                    if getattr(response, 'status_code', 200) == 304:
-                        continue
-                response.raise_for_status()
-                payload = response.content
-                if not verify_cloud_config(payload, trusted_keyring=self._trusted_keyring):
-                    continue
-                data = json.loads(payload)
-                version = data.get('lastModified')
-                if type(version) is not int or version <= 0:
-                    continue
-                if version < current_version:
-                    continue
-                if version == current_version and current_payload != canonical_cloud_config(payload)[1]:
-                    continue
-                # Store the ETag alongside the exact bytes it describes.
-                etag = getattr(response, 'headers', {}).get('ETag')
-                candidate = {'payload': base64.b64encode(payload).decode('ascii')}
-                kept = dict(validators) if payload == cached_bytes else {}
-                if isinstance(etag, str) and etag:
-                    kept[url] = {'etag': etag, 'payload_sha256': hashlib.sha256(payload).hexdigest()}
-                else:
-                    kept.pop(url, None)
-                if kept:
-                    candidate['validators'] = kept
-                if version == current_version:
-                    return (_NOT_MODIFIED, candidate if candidate != cache else None)
-                return (_MODIFIED, (data, candidate))
-            except (requests.RequestException, ValueError, UnicodeError) as e:
-                logger.debug(f'获取已签名云配置失败: {type(e).__name__}')
-        return (_ERROR, None)
