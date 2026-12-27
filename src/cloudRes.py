@@ -18,6 +18,7 @@ from channelHandler.channelUtils import cmp_game_id
 
 logger = setup_logger()
 
+# fetch_json_from_url 返回状态
 _MODIFIED = "modified"
 _NOT_MODIFIED = "not_modified"
 _ERROR = "error"
@@ -158,6 +159,7 @@ class CloudRes:
     def __init__(self, urls=[], cache_dir='./'):
         # 防止重复初始化
         if not self._initialized:
+            # On macOS, hotfixmgr was imported before the overlay hook was installed.
             if sys.platform == 'darwin' and getattr(sys, 'frozen', False):
                 import importlib
                 import hotfixmgr
@@ -174,7 +176,20 @@ class CloudRes:
             self.local_data = self.load_local_cache()
             self.session = requests.Session()
             self.session.trust_env = False
+            self._meta_lock = threading.Lock()
             self._initialized = True
+
+    def _get_url_meta(self, url):
+        """获取指定 URL 的 HTTP 缓存验证器"""
+        all_meta = genv.get("_cloud_http_meta", {})
+        return all_meta.get(url, {})
+
+    def _set_url_meta(self, url, meta):
+        """保存指定 URL 的 HTTP 缓存验证器"""
+        with self._meta_lock:
+            all_meta = dict(genv.get("_cloud_http_meta", {}))
+            all_meta[url] = meta
+            genv.set("_cloud_http_meta", all_meta, True)
 
     def fetch_json_from_url(self, urls=None, snapshot=None):
         return self._fetch_verified_json(urls, snapshot)
@@ -372,6 +387,12 @@ class CloudRes:
         if not features:
             return ""
         return features.get('start_argument', "")
+
+    def get_version_code_checkpoint(self,shortGameId):
+        features = self.get_feature_by_game_id(shortGameId)
+        if not features:
+            return ""
+        return features.get('version_code_checkpoint', "")
     
     def get_download_distributions(self,shortGameId):
         features = self.get_feature_by_game_id(shortGameId)
@@ -414,6 +435,7 @@ class CloudRes:
         if not isinstance(domains, list):
             return []
         return domains
+
     def _fetch_verified_json(self, urls=None, snapshot=None):
         """Use only validators tied to the exact, previously verified cache."""
         import base64
