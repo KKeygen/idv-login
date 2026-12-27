@@ -2587,6 +2587,12 @@
   },
   {
     "module": "src.cloudRes",
+    "marshal_sha256": "a341ffaf0dadc5ffa5c410a1f30b6dd5268530f758f3532811e66e5e11ef4780",
+    "source_sha256": "03f00918c7ca3ca0c51436b5fa2bf89014d347803eed6c6ed79e5914bc3bc85b",
+    "commit_sha": "1038572806f70db7fc4a416d6b61e6e98a98ab17"
+  },
+  {
+    "module": "src.cloudRes",
     "marshal_sha256": "bc6bde6a0309204699ddc5f8884bb6a1d106ea5199ef964b125b27b8195c2d98",
     "source_sha256": "04542425e5bf90d493948333bf9dbf762c86ac2f1ff2955e71939f8674e711a1",
     "commit_sha": "042c5462f50a1534113ef43f9b9808142b86729b"
@@ -2599,9 +2605,21 @@
   },
   {
     "module": "src.cloudRes",
+    "marshal_sha256": "7e289d0d48f590e73c1b9043dc037a88e1823cffe34ab5b3e09c009363ea4211",
+    "source_sha256": "070af3550244fc453e9d87bd4b8e20a647cb309b93b5144d574f71923ca02ded",
+    "commit_sha": "b91e48db9e9055e9d9d0d9a34ff2e3859701cda2"
+  },
+  {
+    "module": "src.cloudRes",
     "marshal_sha256": "e9f1ced8c16a09b5da211222ab6e15b1937cadcf4b1b9abe30e3d7e679bde318",
     "source_sha256": "11c0f616f071359400ce26b446159fd66870fd3c966a02f61f23397b6e215400",
     "commit_sha": "f670dcbf34b1eed62125abc1287be53d08ca0f20"
+  },
+  {
+    "module": "src.cloudRes",
+    "marshal_sha256": "aed1dbffd6e234f57c16fcd29b7b494fbe85b764bd72fdf731deec0c3e9b2e0c",
+    "source_sha256": "187b751e3ab05a8c89199fc6b07b7fcbca17dcbb59113699a8bcbb4417c451a5",
+    "commit_sha": "7a123c3f34425db5feb1923ec2b67cedd9d8ed8d"
   },
   {
     "module": "src.cloudRes",
@@ -2665,6 +2683,12 @@
   },
   {
     "module": "src.cloudRes",
+    "marshal_sha256": "e7a09a1466865683db626c52aa2606fd550740157843a33b1e4c473bb4ce6524",
+    "source_sha256": "5cd03b06606f29fe3fb16326b3d8eed04fa82849c276340ab46f90b5e5ae4908",
+    "commit_sha": "507c03622470b2b963e17454205cfcd08a8babe7"
+  },
+  {
+    "module": "src.cloudRes",
     "marshal_sha256": "a9d9a35c2de3f9c601c2e349c7dd1595a64d93b498f1ba74b1bd4b8fa938e94d",
     "source_sha256": "6d68ae9cf69a10926c49f937ae248376d8c5ae199f8a625d32af5c4bbb3272b8",
     "commit_sha": "4bebc0003e0e74a43855707f29caca82ba267eb8"
@@ -2686,6 +2710,12 @@
     "marshal_sha256": "ecdf0741a709248c978c5e5d8460d138a0bdcb36662d6de20c2a674789dcc106",
     "source_sha256": "73d9b1a1b43f5c2e14840c9557fed2ae7adf99e5f84d9ddc70835e6f1205eec7",
     "commit_sha": "389d23a7763fe9e5985cb77a3114b8c4dcb670e1"
+  },
+  {
+    "module": "src.cloudRes",
+    "marshal_sha256": "4c53651acba784672b26449e5c65b6e201eaed11761f5f18d849284990362f88",
+    "source_sha256": "7fa0be227f29b8d4e1063986e7d2181ac4d123e3b9eaee03b7841114ad84dad2",
+    "commit_sha": "0cd706291a6c565d373e6261fed27f48d7ada9eb"
   },
   {
     "module": "src.cloudRes",
@@ -2749,15 +2779,33 @@
   },
   {
     "module": "src.cloudRes",
+    "marshal_sha256": "e24d60f45a11929dd364f3084cdb7e054150b204d87deae0ffa0bdf5ca01e41a",
+    "source_sha256": "db7593edad12b0d0f83a7fb0a0212a03c24beab6783b5efdbf3cade1e5568698",
+    "commit_sha": "6565c021ec56ef787f560a3ac45acc1862490b56"
+  },
+  {
+    "module": "src.cloudRes",
     "marshal_sha256": "afa7947060e06773dade2f06e84705bec34d42e48124d2c29140ce1562f318cd",
     "source_sha256": "e8e95da4063a3439108aa36cb5e7ddc5b587f6ac3d07f0d2a34f61584058ca0f",
     "commit_sha": "005d9e3bbdaff8db6de7308764d3bc9af147e54b"
   },
   {
     "module": "src.cloudRes",
+    "marshal_sha256": "8d83d2f387b6a04e966e654d291f319f964ac98737adbfcc44e7f54df294ca34",
+    "source_sha256": "ef2a69557183e4bce2e8223a96912f70117b098031a954392747abdc0d4c5d87",
+    "commit_sha": "a14feccbe9b7f4be3b967d4eff5ae0b69edac910"
+  },
+  {
+    "module": "src.cloudRes",
     "marshal_sha256": "773468d131f299ae7cd1fed9cd54c11363720f8e403073e9ef70076f5d340f5f",
     "source_sha256": "f142996036f4eb2d88f2aba618d0231ee6b9091aa17d074fc6887105a40815bf",
     "commit_sha": "31c8ab414d06db805c4c4809d023aca44ba49c06"
+  },
+  {
+    "module": "src.cloudRes",
+    "marshal_sha256": "a200e75f42ef1700eae6c25d588223eea66f32c42fc48a12b235a714b755e0c1",
+    "source_sha256": "f93f61a264d6f17794187e232dc7d893111fa3e9da365f95c1cda91a837f46f5",
+    "commit_sha": "bce0e3b4663ec0e9687f22856cb74625540c1da5"
   },
   {
     "module": "src.cloudRes",
@@ -3523,6 +3571,12 @@
   },
   {
     "module": "src.hotfixmgr",
+    "marshal_sha256": "4006ff45946f1b91f0a594542551af4afedef55013adb021d32f593cef79fcf3",
+    "source_sha256": "124febf08b2e7db12f7252c73391992bd84baa33312c9b2209c0ffa7ac9b6442",
+    "commit_sha": "6565c021ec56ef787f560a3ac45acc1862490b56"
+  },
+  {
+    "module": "src.hotfixmgr",
     "marshal_sha256": "6df4f98610a8863040c75a73278e796253b88a607991706d64a031b2360524f1",
     "source_sha256": "1a39aeafcdf22a31737552be85d5779475347f5251c5915837c7a20b18d6daee",
     "commit_sha": "0cee1f6b5c03b93d999a94bfc6e4baf745456d1b"
@@ -3532,6 +3586,12 @@
     "marshal_sha256": "7f01080b7d0d6f2aca94e55d10c9a79ff2c62879e0872132a0eafd9ebd72c342",
     "source_sha256": "1bd3d20443510044586219955a380e43a13ff77307f3f328259c43a6f15c12a6",
     "commit_sha": "7e9836f78c6ae60ce6339c85e7e0d038da1b2bf2"
+  },
+  {
+    "module": "src.hotfixmgr",
+    "marshal_sha256": "8b28b128399d9900d7aed5dca213bb3816fe8aaacaee958e0a117435438504e5",
+    "source_sha256": "25eacb11d9ca6038ca093c54123c65897c783d83994e51c7c91896053546fe07",
+    "commit_sha": "bce0e3b4663ec0e9687f22856cb74625540c1da5"
   },
   {
     "module": "src.hotfixmgr",
@@ -3553,6 +3613,12 @@
   },
   {
     "module": "src.hotfixmgr",
+    "marshal_sha256": "df6eb74885bf7579d0500fe9aaf07542f675019e4636a7b85873cb56b2e75ac8",
+    "source_sha256": "4aaa7259df8f84b48d28c3e4db3595ea16bfb721f1113c381a4f60f9cc18b79c",
+    "commit_sha": "507c03622470b2b963e17454205cfcd08a8babe7"
+  },
+  {
+    "module": "src.hotfixmgr",
     "marshal_sha256": "ee7033915b903327ef8192e78a78b7138529ab0a266ebb4c829b8ca7ed34c574",
     "source_sha256": "4e30f072800e0e6bf6aea6cc1ef4a49d2bd207929b9f4671b83cf61879540acf",
     "commit_sha": "e4bbbe23f74736a269c406be73ed72fec5bcd404"
@@ -3568,6 +3634,12 @@
     "marshal_sha256": "52999d218c5c41824ee1075e671f9ff95e6fb13573002bed55456cf9f3b1960d",
     "source_sha256": "5ed4efa173a28eb7879af5fe234b4d1955cd1f6522065faf7de0eccb2123b10b",
     "commit_sha": "85e93e26cf520b4d461aab5eddc2ab8676a625d1"
+  },
+  {
+    "module": "src.hotfixmgr",
+    "marshal_sha256": "b242a0235f0430f9f6f17fbbcc4fbdf173424fb14eb7fa89c666cf141c11d6d7",
+    "source_sha256": "8cd199ab1c98ffa8f841740aac4ee952d9ef17c159ad1134e051d9db9f6ad57d",
+    "commit_sha": "1038572806f70db7fc4a416d6b61e6e98a98ab17"
   },
   {
     "module": "src.hotfixmgr",
@@ -3646,6 +3718,12 @@
     "marshal_sha256": "eff752045c2280411d961576d54dc00be92d6bfb6c4f877d5fdc3da717e81743",
     "source_sha256": "ec8636a7b1dc57b9492cbaed8138d4fcb281828a249b140fda777342c666902e",
     "commit_sha": "a68edd6a4a5e7a1f3264a4fcdcf685c0d5f9d973"
+  },
+  {
+    "module": "src.hotfixmgr",
+    "marshal_sha256": "c23f892d18c0eb547ab91eb90e5828d08ada155f864d5c573e266ef69f49759d",
+    "source_sha256": "f122163205e60cd6b6c08ebea84a69b949d5a210df9185a94b418747e84968d1",
+    "commit_sha": "a14feccbe9b7f4be3b967d4eff5ae0b69edac910"
   },
   {
     "module": "src.hotfixmgr",
@@ -4243,9 +4321,21 @@
   },
   {
     "module": "src.main",
+    "marshal_sha256": "8f667a69cf3de1e56b387ef76d39d008a8651d74bb9fb826e5fade4f3917f109",
+    "source_sha256": "d6e0776563caf78ce6ea55e4df2fa5859caef9f19ecfd8b720dc452a5fc79f42",
+    "commit_sha": "0cd706291a6c565d373e6261fed27f48d7ada9eb"
+  },
+  {
+    "module": "src.main",
     "marshal_sha256": "24f9dbc8e60aaed3996b1fe7c14e6996ca1c2495d49189a049e0ec7cbfb85d1a",
     "source_sha256": "d7ed387d88b48f16829dd952b3f08706b41fadcff1fc66dc488ff041153b54ea",
     "commit_sha": "66b70a2b260cb7b02a813ac73826b30b8543fff1"
+  },
+  {
+    "module": "src.main",
+    "marshal_sha256": "d0142c68b2bf48440f91020974d3a262aaaab76863e6f62ca798db92660b347c",
+    "source_sha256": "de691542b14bc425f24bebc5dad7153ba17fde7f7f31756fd940cfbdf88979cc",
+    "commit_sha": "c7cb13fe24845ef3dbd4501b29a5dca00df1e34e"
   },
   {
     "module": "src.main",

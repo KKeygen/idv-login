@@ -476,9 +476,13 @@ def initialize():
             )
             if os.path.exists(local_cloudres_path):
                 try:
-                    with open(local_cloudres_path, "r", encoding="utf-8") as f:
-                        local_cloudres = json.load(f)
-                    cache_path = os.path.join(genv.get("FP_WORKDIR"), "cache.json")
+                    with open(local_cloudres_path, "rb") as f:
+                        payload = f.read()
+                    from cloud_signature import verify_cloud_config
+                    if not verify_cloud_config(payload):
+                        raise ValueError("本地云配置签名无效")
+                    local_cloudres = {"payload": base64.b64encode(payload).decode('ascii')}
+                    cache_path = os.path.join(genv.get("FP_WORKDIR"), "cache.signed.json")
                     from secure_write import write_json_restricted
                     write_json_restricted(cache_path, local_cloudres)
                     CloudPaths = []
