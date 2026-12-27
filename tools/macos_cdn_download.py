@@ -12,7 +12,6 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-import tempfile
 from urllib.parse import urlsplit
 
 
@@ -36,13 +35,21 @@ def validate(component):
             raise ValueError('无效的 SHA-256')
 
 
-def fetch(url, destination, size):
-    subprocess.run([
-        '/usr/bin/curl', '--disable', '--fail', '--location', '--silent', '--show-error',
-        '--proto', '=https', '--proto-redir', '=https', '--tlsv1.2',
-        '--retry', '3', '--connect-timeout', '20', '--max-time', '600',
-        '--max-filesize', str(size), '--output', str(destination), url,
-    ], check=True)
+def fetch(chunks, parts):
+    command = ['/usr/bin/curl', '--disable', '--parallel', '--parallel-max', '4', '--parallel-immediate']
+    for index, item in enumerate(chunks):
+        if index:
+            command.append('--next')
+        command += ['--fail', '--location', '--globoff', '--show-error',
+                    '--proto', '=https', '--proto-redir', '=https', '--tlsv1.2',
+                    '--retry', '3', '--connect-timeout', '20', '--max-time', '600',
+                    '--max-filesize', str(item['size']), '--output', str(parts / str(item['index'])),
+                    '--url', item['url']]
+        if not sys.stderr.isatty():
+            command.append('--no-progress-meter')
+    # curl owns parallelism and its single-line terminal progress meter.
+    # Inspect every result below, even when another transfer failed.
+    subprocess.run(command, check=False)
 
 
 def download(component, cache, fetcher=fetch):
@@ -51,44 +58,69 @@ def download(component, cache, fetcher=fetch):
     cache.mkdir(parents=True, exist_ok=True, mode=0o700)
     destination = cache / component['sha256']
     partial = destination.with_suffix('.partial')
-    if destination.is_symlink() or partial.is_symlink():
+    parts = destination.with_suffix('.parts')
+    if any(path.is_symlink() for path in (destination, partial, parts)):
         raise ValueError('缓存文件不能是符号链接')
     if destination.exists():
         if destination.stat().st_size == component['size'] and digest(destination) == component['sha256']:
             return destination
         destination.unlink()
+    parts.mkdir(exist_ok=True, mode=0o700)
+    chunks = component['chunks']
     with partial.open('r+b' if partial.exists() else 'w+b') as output:
-        offset = 0
-        for item in component['chunks']:
-            output.seek(offset)
+        offset, resumed = 0, 0
+        for item in chunks:
             current = output.read(item['size'])
-            if len(current) == item['size'] and hashlib.sha256(current).hexdigest() == item['sha256']:
-                offset += item['size']
-                continue
-            # Any incomplete/corrupt tail is discarded; previously verified bytes remain.
-            output.seek(offset)
-            output.truncate()
-            print(f'{component["filename"]}：下载分块 {item["index"] + 1}/{len(component["chunks"])}', file=sys.stderr)
-            fd, name = tempfile.mkstemp(prefix='chunk-', dir=cache)
-            os.close(fd)
-            chunk = Path(name)
-            try:
-                fetcher(item['url'], chunk, item['size'])
-                if chunk.stat().st_size != item['size'] or digest(chunk) != item['sha256']:
-                    raise ValueError('CDN 分块校验失败，已停止安装')
-                with chunk.open('rb') as source:
-                    while data := source.read(1024**2):
-                        output.write(data)
-                output.flush()
-                os.fsync(output.fileno())
-            finally:
-                chunk.unlink(missing_ok=True)
+            if len(current) != item['size'] or hashlib.sha256(current).hexdigest() != item['sha256']:
+                break
             offset += item['size']
-        output.truncate(offset)
+            resumed += 1
+        output.seek(offset)
+        output.truncate()
+        pending = []
+        for item in chunks[resumed:]:
+            part = parts / str(item['index'])
+            if part.is_symlink():
+                raise ValueError('分块缓存不能是符号链接')
+            if part.is_file() and part.stat().st_size == item['size'] and digest(part) == item['sha256']:
+                continue
+            part.unlink(missing_ok=True)
+            pending.append(item)
+        if pending:
+            print(f'{component["filename"]}：并行下载 {len(pending)} 个分块（最多 4 路），'
+                  f'已复用 {len(chunks) - len(pending)} 个分块', file=sys.stderr)
+            fetcher(pending, parts)
+        # Verify out-of-order completions too, so retries keep all good chunks.
+        failed = []
+        for item in chunks[resumed:]:
+            part = parts / str(item['index'])
+            if part.is_symlink():
+                raise ValueError('分块缓存不能是符号链接')
+            if not part.is_file() or part.stat().st_size != item['size'] or digest(part) != item['sha256']:
+                part.unlink(missing_ok=True)
+                failed.append(item['index'])
+        for item in chunks[resumed:]:
+            if item['index'] in failed:
+                break
+            part = parts / str(item['index'])
+            with part.open('rb') as source:
+                while data := source.read(1024**2):
+                    output.write(data)
+            output.flush()
+            os.fsync(output.fileno())
+            part.unlink()
+        if failed:
+            raise ValueError(f'有 {len(failed)} 个分块下载或校验失败；已保留通过校验的分块，请重试')
     if digest(partial) != component['sha256']:
         partial.unlink()
         raise ValueError('完整组件 SHA-256 不匹配')
     partial.replace(destination)
+    # An interrupted assembly can leave a now-redundant part behind.
+    for item in chunks:
+        (parts / str(item['index'])).unlink(missing_ok=True)
+    if not any(parts.iterdir()):
+        parts.rmdir()
+    print(f'{component["filename"]}：{len(chunks)} 个分块及整包校验通过', file=sys.stderr)
     return destination
 
 
@@ -96,7 +128,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--manifest', required=True)
     parser.add_argument('--index', type=int, required=True)
-    parser.add_argument('--component', choices=('python', 'deps', 'wine'), required=True)
+    parser.add_argument('--component', choices=('python', 'deps', 'wine', 'wine_x86_64'), required=True)
     parser.add_argument('--cache', required=True)
     args = parser.parse_args()
     try:

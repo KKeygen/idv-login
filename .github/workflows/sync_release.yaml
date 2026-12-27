@@ -82,7 +82,7 @@ jobs:
             if (installer && code && !(data.body || '').includes('### macOS 安装说明')) {
               const body = (data.body || '') + [
                 '', '', '### macOS 安装说明', '',
-                '适用于 Apple Silicon Mac；系统版本要求见[macOS 教程](https://docs.snakekiss.com/macos/)。', '',
+                '适用于 Apple Silicon、macOS 15 及以上。安装器自动选择 Wine：macOS 15–26 使用 x86_64＋Rosetta 2，27 及以上使用 ARM64。详见[macOS 教程](https://docs.snakekiss.com/macos/)。', '',
                 `1. 下载本版本的[安装脚本](${installer.browser_download_url})和[工具代码 ZIP](${code.browser_download_url})，ZIP 不要解压。`,
                 '2. 打开终端，输入 `bash `（后面留一个空格），拖入安装脚本，回车；按提示输入电脑管理员密码，再拖入代码 ZIP。',
                 '3. 安装器会校验文件并自动下载 Python、Wine 和依赖。完成后打开桌面的 `IDV-LOGIN.command`，在工具中导入或下载游戏。', '',

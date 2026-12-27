@@ -99,10 +99,12 @@ def build(output, version, package=None, wine_zip=None, allow_dirty=False, reuse
             raise ValueError('Published Python does not match the pinned runtime')
         if (components['deps']['python_version'], components['deps']['architecture']) != ('3.12.10', 'arm64'):
             raise ValueError('Published dependencies do not match this interpreter/architecture')
+        wines = [components[name] for name in ('wine', 'wine_x86_64') if name in components]
+        for wine in wines:
+            if any(wine.get(key) != value for key, value in WINE_RELEASES[wine['sha256']].items()):
+                raise ValueError('Published Wine does not match the approved runtime')
         wine = components['wine']
-        if any(wine.get(key) != value for key, value in WINE_RELEASES[wine['sha256']].items()):
-            raise ValueError('Published Wine does not match the approved runtime')
-        wine_expanded = wine['expanded_size']
+        wine_expanded = max(item['expanded_size'] for item in wines)
     else:
         wine_zip = Path(wine_zip).resolve(strict=True)
         wine_hash = digest(wine_zip)
@@ -211,7 +213,9 @@ def build(output, version, package=None, wine_zip=None, allow_dirty=False, reuse
         }
         if components:
             entry['components'] = components
-            entry['installation_space_bytes'] += (sum(item['size'] for item in components.values())
+            entry['min_macos'] = min(item['min_macos'] for item in wines)
+            entry['installation_space_bytes'] += (components['python']['size'] + components['deps']['size']
+                                                   + max(item['size'] for item in wines)
                                                    + components['deps']['expanded_size'])
         # The publisher emits the distribution manifest and installer from this snapshot.
         manifest = {"schema_version": 1, "bundles": [entry]}

@@ -6,6 +6,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import platform
 from functools import cache
 from pathlib import Path, PureWindowsPath
 
@@ -165,7 +166,17 @@ def bundled_runtime():
     apps = list(root.glob("MetalSharp-Wine*.app"))
     if len(apps) != 1:
         raise ValueError("内置 Wine 不完整，请重新安装工具")
-    return {**_runtime(apps[0]), "bundled": True}
+    environment = {"GRAPHICS_BACKEND": "dxmt"}
+    if apps[0].name == "MetalSharp-Wine-x86_64.app":
+        environment["WINEMSYNC"] = "1"
+        if int(platform.mac_ver()[0].split('.')[0]) < 27:
+            # Upstream's standalone x86_64 settings for macOS 15/26.
+            environment.update(
+                D3DMETAL_RUNTIME_DIR=str(apps[0] / "Contents/share/metalsharp/runtime/d3dmetal-gptk3"),
+                MULLION_CONFIG="mullion.shaderMetalVersion=320",
+                DXVK_CONFIG="d3d9.shaderModel = 3",
+            )
+    return {**_runtime(apps[0]), "bundled": True, "environment": environment}
 
 
 def _managed_prefix(runtime, target):
@@ -382,8 +393,10 @@ def command_options(runtime, executable, arguments=(), *, cwd=None, env=None):
     if app.get("bundled"):
         for name in ("WINESERVER", "WINELOADER", "WINEDLLPATH", "WINEARCH", "WINEDLLOVERRIDES",
                      "DYLD_LIBRARY_PATH", "DYLD_FALLBACK_LIBRARY_PATH", "DYLD_INSERT_LIBRARIES",
-                     "LD_LIBRARY_PATH", "LD_PRELOAD", "CX_BOTTLE_PATH"):
+                     "LD_LIBRARY_PATH", "LD_PRELOAD", "CX_BOTTLE_PATH", "GRAPHICS_BACKEND", "WINEMSYNC",
+                     "D3DMETAL_RUNTIME_DIR", "MULLION_CONFIG", "DXVK_CONFIG"):
             environment.pop(name, None)
+        environment.update(app["environment"])
         environment["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin"
         environment["WINESERVER"] = str(Path(app["app"]) / "Contents/MacOS/wineserver")
     if app["provider"] == "crossover":
