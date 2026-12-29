@@ -53,7 +53,9 @@ def main():
 
         def content(path, commit):
             item = get('/contents/' + path, params={'ref': commit})
-            return item, base64.b64decode(item['content']).decode('utf-8')
+            # Contents omits files over 1 MB; the blob SHA still pins this snapshot.
+            blob = item if item.get('encoding') == 'base64' else get('/git/blobs/' + item['sha'])
+            return item, base64.b64decode(blob['content']).decode('utf-8')
 
         info, raw = content('assets/cloudRes.json', staged_commit)
         _, html = content('assets/index.html', main_commit)
