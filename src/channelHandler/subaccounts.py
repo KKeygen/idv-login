@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Opt-in batch import for manual channel adapters."""
-from abc import ABC, abstractmethod
 from collections import Counter
 from contextvars import copy_context
 import copy
@@ -32,21 +31,8 @@ class SubaccountList:
         return select_accounts(owner, self.provider, choices)
 
 
-class SubaccountImport(ABC):
-    """Adapters own discovery, saved identity and issuing credentials for one child."""
-
-    @property
-    @abstractmethod
-    def subaccount_id(self) -> str:
-        """Return the persisted binding, or an empty string for an unbound legacy row."""
-
-    @abstractmethod
-    def request_subaccounts(self, login_method="", on_complete=None):
-        """Return a SubaccountList or deliver it on the UI thread after parent login."""
-
-    @abstractmethod
-    def prepare_subaccount(self, child_id, context):
-        """Bind this row and cache its game credentials. Return True only on success."""
+class SubaccountImport:
+    """渠道实现 request_subaccounts、prepare_subaccount 和 subaccount_id，共用批量导入流程。"""
 
     def request_import_login(self, login_method="", on_complete=None):
         def received(result):

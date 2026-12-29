@@ -22,6 +22,7 @@ import json
 import random
 import threading
 import time
+from uuid import uuid4
 import requests
 from envmgr import genv
 from logutil import setup_logger, user_notice
@@ -825,7 +826,6 @@ class ChannelManager:
             if channle_name == "myapp_qq":
                 tmpData["login_channel"] = "myapp"
             if multi_import:
-                from uuid import uuid4
                 tmpData["code"] = uuid4().hex
             tmp_channel = adapter(tmpData, game_id=game_id)
             if prefix:
@@ -911,18 +911,12 @@ class ChannelManager:
                 result = error
             return _finish_import(result)
 
-        if multi_import:
-            try:
-                if on_complete is not None:
-                    self._pending_login_channel = tmp_channel
-                    return tmp_channel.request_import_login(login_method=login_method, on_complete=_finish_import)
-                return _finish_import(tmp_channel.request_import_login(login_method=login_method))
-            except Exception as error:
-                return _finish_import(error)
-
         if on_complete is not None:
             self._pending_login_channel = tmp_channel
             try:
+                if multi_import:
+                    return tmp_channel.request_import_login(
+                        login_method=login_method, on_complete=_finish_import)
                 options = {}
                 worker_log = None
                 if channle_name == "myapp":
@@ -958,10 +952,13 @@ class ChannelManager:
 
                     threading.Thread(target=request_login_in_background, daemon=True).start()
             except Exception as error:
-                _finish_import(error)
+                result = _finish_import(error)
+                return result if multi_import else None
             return
 
         try:
+            if multi_import:
+                return _finish_import(tmp_channel.request_import_login(login_method=login_method))
             return _login_finished(tmp_channel.request_user_login())
         except Exception as error:
             return _finish_import(error)
