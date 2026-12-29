@@ -26,6 +26,7 @@ import app_state
 from logutil import setup_logger, user_notice
 from channelHandler.channelUtils import getShortGameId
 from channelHandler.vivoLogin.vivoChannel import VivoLogin
+from channelHandler.vivoLogin.subaccounts import VivoAccountMixin
 
 from PyQt6.QtWidgets import (
     QApplication,
@@ -121,7 +122,7 @@ class vivoLoginResp:
         self.subAccounts = [vivoSubAccount(x) for x in data.get("subAccounts", [])]
         self.nickName = data.get("nickName", "")
 
-class vivoChannel(channelmgr.channel):
+class vivoChannel(VivoAccountMixin, channelmgr.channel):
 
     def __init__(
         self,
@@ -146,6 +147,7 @@ class vivoChannel(channelmgr.channel):
             create_time,
             last_login_time,
             name,
+            uuid=uuid,
         )
         self.logger = setup_logger()
         self.crossGames = False
@@ -233,7 +235,9 @@ class vivoChannel(channelmgr.channel):
             return False
         chosen_id = user_id or self.chosenAccount
         selected = next((account for account in candidate.subAccounts if account.subOpenId == chosen_id), None)
-        if user_id and selected is None:
+        if chosen_id and selected is None:
+            if interactive:
+                app_state.toast("vivo 未返回此记录绑定的小号，请确认登录的渠道账号或重新导入。", duration=6000)
             return False
         if selected is None and len(candidate.subAccounts) == 1:
             selected = candidate.subAccounts[0]
@@ -313,9 +317,11 @@ class vivoChannel(channelmgr.channel):
         res["SAUTH_JSON"] = base64.b64encode(json.dumps(json_data).encode()).decode()
         return json.dumps(res)
 
-    def get_uniSdk_data(self, game_id: str = "", on_complete=None, *, interactive=True):
+    def get_uniSdk_data(self, game_id: str = "", on_complete=None, *, interactive=True, _session_ready=False):
         genv.set("GLOB_LOGIN_UUID", self.uuid)
-        should_refresh_open_token = self.is_token_valid()
+        if game_id and not self.crossGames and getShortGameId(game_id) != getShortGameId(self.game_id):
+            return on_complete(False) if on_complete else False
+        should_refresh_open_token = not _session_ready and self.is_token_valid()
         if game_id == "":
             game_id = self.game_id
         self.logger.info(f"Get unisdk data for {self.name}")

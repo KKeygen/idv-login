@@ -116,11 +116,35 @@ private func publicPEM(_ key: SecureEnclave.P256.Signing.PrivateKey) -> String {
 }
 
 let args = CommandLine.arguments
-let usage = "usage: cloud-sign-enclave generate <key-handle> | public <key-handle> | sign <key-handle> <payload> <signature>"
+let usage = "usage: cloud-sign-enclave generate <key-handle> | public <key-handle> | sign <key-handle> <payload> <signature> | sign-keyring <keychain-tag> <payload> <signature>"
 guard args.count >= 2 else { fail(usage) }
 do {
-    guard SecureEnclave.isAvailable else { throw SignerError.failure("Secure Enclave unavailable") }
+    guard SecureEnclave.isAvailable || args[1] == "sign-keyring" else { throw SignerError.failure("Secure Enclave unavailable") }
     switch args[1] {
+    case "sign-keyring":
+        guard args.count == 5 else { fail(usage) }
+        try requireAbsent(args[4])
+        let data = try Data(contentsOf: URL(fileURLWithPath: args[3]))
+        guard data.starts(with: Data("IDV-CLOUD-KEYRING-V1\0".utf8)) else {
+            throw SignerError.failure("recovery root only signs key authorization lists")
+        }
+        var keychain: SecKeychain?
+        guard SecKeychainOpen(NSHomeDirectory() + "/Library/Keychains/login.keychain-db", &keychain) == errSecSuccess,
+              let keychain else { throw SignerError.failure("could not open login keychain") }
+        let query: [String: Any] = [kSecClass as String: kSecClassKey,
+            kSecAttrKeyClass as String: kSecAttrKeyClassPrivate,
+            kSecAttrApplicationTag as String: Data(args[2].utf8),
+            kSecMatchSearchList as String: [keychain], kSecReturnRef as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne]
+        var item: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
+              let item else { throw SignerError.failure("recovery root not found") }
+        let key = item as! SecKey
+        var error: Unmanaged<CFError>?
+        guard let signature = SecKeyCreateSignature(key, .ecdsaSignatureMessageX962SHA256, data as CFData, &error) as Data? else {
+            throw SignerError.failure("keychain signing was not authorized or failed")
+        }
+        try writeNewFile(Data((signature.base64EncodedString() + "\n").utf8), at: args[4])
     case "generate":
         guard args.count == 3 else { fail(usage) }
         try requireAbsent(args[2])

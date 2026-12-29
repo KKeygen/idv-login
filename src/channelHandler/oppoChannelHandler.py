@@ -20,6 +20,7 @@ from logutil import setup_logger
 
 from cloudRes import CloudRes
 from channelHandler.channelUtils import getShortGameId
+from channelHandler.subaccounts import SubaccountImport, SubaccountList, run_worker
 
 from channelHandler.oppoLogin.oppoChannel import OppoLogin
 from channelHandler.oppoLogin.consts import DEFAULT_CONSTS, prefer_device_id_from_login_resp
@@ -91,7 +92,7 @@ def _merge_dict_inplace(dst: Dict[str, Any], src: Dict[str, Any]) -> Dict[str, A
     return dst
 
 
-class oppoChannel(channelmgr.channel):
+class oppoChannel(SubaccountImport, channelmgr.channel):
     def __init__(
         self,
         login_info: dict,
@@ -290,7 +291,7 @@ class oppoChannel(channelmgr.channel):
 
         return resp
 
-    def request_user_login(self, on_complete=None, game_id=""):
+    def request_user_login(self, on_complete=None, game_id="", *, for_import=False):
         genv.set("GLOB_LOGIN_UUID", self.uuid)
         consts = prefer_device_id_from_login_resp(self.loginResp, DEFAULT_CONSTS)
         def _process_resp(resp):
@@ -324,6 +325,9 @@ class oppoChannel(channelmgr.channel):
             self.mark_manual_login_success(game_id or self.game_id)
             return True
         def _on_browser_done(resp):
+            if for_import:
+                run_worker(lambda: _process_resp(resp), on_complete)
+                return
             try:
                 result = _process_resp(resp)
             except Exception as error:
@@ -437,7 +441,7 @@ class oppoChannel(channelmgr.channel):
             raise RuntimeError("未找到 secondaryToken（loginResp.secondaryTokenMap 为空）")
         return secondary_token, client.user_login(pkg_name=pkg_name, secondary_token=secondary_token)
 
-    def _get_session(self, user_id: str, game_id: str, *, interactive=True):
+    def _get_gamesdk_accounts(self, game_id: str, *, interactive=True):
         short_game_id = getShortGameId(game_id or self.game_id)
         if not short_game_id:
             raise ValueError("OPPO 缺少 game_id")
@@ -527,6 +531,27 @@ class oppoChannel(channelmgr.channel):
         if not accounts:
             raise RuntimeError("gamesdk 未返回任何角色/账号")
 
+        age = 0
+        if isinstance(user_dto, dict):
+            try:
+                age = int(user_dto.get("age") or 0)
+            except Exception:
+                age = 0
+
+        extra_data = json.dumps({"adv_channel": "0", "adid": "0"}, ensure_ascii=False)
+        realname = json.dumps({"realname_type": 0, "age": age}, ensure_ascii=False)
+
+        return ({"sessionid": ticket, "sdk_version": str(profile.sdkversion),
+                 "extra_data": extra_data, "realname": realname}, accounts)
+
+    def _get_session(self, user_id: str, game_id: str, *, interactive=True):
+        game = getShortGameId(game_id or self.game_id)
+        if self.chosen_account_id and not self.crossGames and self.game_id and game != getShortGameId(self.game_id):
+            raise ValueError("OPPO 小号记录与当前游戏不匹配，请为此游戏重新导入")
+        result = self._get_gamesdk_accounts(game, interactive=interactive)
+        if result is None or result is False:
+            return result
+        session, accounts = result
         # 选角：若指定 chosen_account_id 则优先；否则按 login_time 最大；再兜底取第一个
         chosen = None
         target_id = str(user_id or self.chosen_account_id)
@@ -536,8 +561,8 @@ class oppoChannel(channelmgr.channel):
                     chosen = a
                     break
 
-        if user_id and chosen is None:
-            raise ValueError("OPPO 未返回本次登录指定的账号")
+        if target_id and chosen is None:
+            raise ValueError("OPPO 未返回此记录绑定的小号，请确认登录的渠道账号或重新导入")
 
         if chosen is None and len(accounts) > 1:
             if not interactive:
@@ -630,7 +655,7 @@ class oppoChannel(channelmgr.channel):
                     self.chosen_account_id = chosen_id
 
         if chosen is None:
-            # 单账号（或有默认但没匹配到）时：按 login_time 最大；再兜底取第一个
+            # 单账号时：按 login_time 最大；再兜底取第一个
             chosen = sorted(accounts, key=lambda x: int(x.get("login_time") or 0), reverse=True)[0]
 
         account_id = str(chosen.get("account_id") or "").strip()
@@ -645,22 +670,50 @@ class oppoChannel(channelmgr.channel):
             "realm_name": str(chosen.get("realm_name") or "").strip(),
         }
 
-        age = 0
-        if isinstance(user_dto, dict):
-            try:
-                age = int(user_dto.get("age") or 0)
-            except Exception:
-                age = 0
-
-        extra_data = json.dumps({"adv_channel": "0", "adid": "0"}, ensure_ascii=False)
-        realname = json.dumps({"realname_type": 0, "age": age}, ensure_ascii=False)
-
         if user_id and account_id != str(user_id):
             raise ValueError("OPPO 返回的账号与请求不一致")
         self.observe_sdkuid(account_id, game_id)
-        return {"sdkuid": account_id, "sessionid": ticket,
-                "sdk_version": str(profile.sdkversion),
-                "extra_data": extra_data, "realname": realname}
+        return dict(session, sdkuid=account_id)
+
+    @property
+    def subaccount_id(self):
+        return str(self.chosen_account_id or "").strip()
+
+    def request_subaccounts(self, login_method="", on_complete=None):
+        def fetch():
+            result = self._get_gamesdk_accounts(getShortGameId(self.game_id), interactive=False)
+            if result is None or result is False:
+                return result
+            _, accounts = result
+            choices = []
+            for index, account in enumerate(accounts, 1):
+                key = str(account.get("account_id") or "").strip()
+                name = str(account.get("account_name") or "").strip()
+                if not name or name.startswith("GU"):
+                    name = f"默认账号{index}"
+                choices.append((key, name))
+            return SubaccountList("OPPO", choices, {
+                "loginResp": self.loginResp, "oppo_open_account": self.oppo_open_account,
+                "start_url": self.start_url,
+            })
+
+        def authorized(result):
+            if result is not True:
+                return on_complete(result) if on_complete else result
+            if on_complete is None:
+                return fetch()
+            run_worker(fetch, on_complete)
+
+        if on_complete is None:
+            return authorized(self.request_user_login())
+        self.request_user_login(on_complete=authorized, for_import=True)
+
+    def prepare_subaccount(self, child_id, context):
+        self.chosen_account_id = child_id
+        self.game_id = getShortGameId(self.game_id)
+        self.crossGames = False
+        packet = self.request_unisdk(self.game_id, interactive=False, force=True)
+        return True if isinstance(packet, dict) else packet
 
     def get_uniSdk_data(self, game_id: str = "", on_complete=None, *, interactive=True):
         """按“其他渠道范式”返回用于 confirm_login 的 unisdk 数据。

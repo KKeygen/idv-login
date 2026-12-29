@@ -4,6 +4,23 @@
 
 set -euo pipefail
 
+# Keep the public entry usable before the first portable release exists.
+# A downloaded file (rather than /dev/fd) also survives the installer's sudo restart.
+INSTALLER_TEMP=$(mktemp -d /tmp/idv-login-installer-XXXXXX)
+trap 'rm -rf -- "$INSTALLER_TEMP"' EXIT
+if HTTP_STATUS=$(/usr/bin/curl --disable --fail --location --silent \
+    --proto '=https' --proto-redir '=https' --connect-timeout 20 --max-time 120 \
+    --output "$INSTALLER_TEMP/run-mac-staging.sh" --write-out '%{http_code}' \
+    https://github.com/KKeygen/idv-login/releases/latest/download/run-mac-staging.sh); then
+    /bin/bash "$INSTALLER_TEMP/run-mac-staging.sh" "$@"
+    exit 0
+elif [ "$HTTP_STATUS" != 404 ]; then
+    echo '无法获取安装器，请从发行页面下载配套 SH 和代码 ZIP。https://docs.snakekiss.com/macos/' >&2
+    exit 1
+fi
+rm -rf -- "$INSTALLER_TEMP"
+trap - EXIT
+
 INSTALL_DIR="/usr/local/bin"
 INSTALL_PATH="$INSTALL_DIR/idv-login"
 EXTRACTED_DIR=""

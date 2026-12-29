@@ -10,7 +10,8 @@ import requests
 from envmgr import genv
 from logutil import setup_logger
 from ssl_utils import should_verify_ssl
-from cloud_signature import canonical_cloud_config, signatures_required, verify_cloud_config
+from cloud_signature import (canonical_cloud_config, signatures_required, verify_cloud_config,
+                             write_signed_json)
 from channelHandler.channelUtils import cmp_game_id
 
 logger = setup_logger()
@@ -44,6 +45,8 @@ class CloudRes:
             self.cache_dir = cache_dir
             self.cache_file = os.path.join(cache_dir, 'cache.json')
             self.signed_cache_file = os.path.join(cache_dir, 'cache.signed.json')
+            self._trusted_keyring = None
+            self._apply_lock = threading.RLock()
             self.signatures_required = signatures_required()
             self._verified_payload = None
             self.local_data = self.load_local_cache()
@@ -67,62 +70,7 @@ class CloudRes:
             genv.set("_cloud_http_meta", all_meta, True)
 
     def fetch_json_from_url(self, urls=None, snapshot=None):
-        """尝试从云端获取配置，支持 HTTP 条件请求 (ETag/If-Modified-Since)。
-        
-        Returns:
-            tuple: (status, data)
-                - (_MODIFIED, dict): 服务器返回了新数据
-                - (_NOT_MODIFIED, None): 304 未修改
-                - (_ERROR, None): 所有 URL 均失败
-        """
-        if self.signatures_required:
-            return self._fetch_verified_json(urls, snapshot)
-        local_data = snapshot[1] if snapshot is not None else self.local_data
-        for index, url in enumerate(self.urls if urls is None else urls, 1):
-            try:
-                headers = {}
-                url_meta = self._get_url_meta(url)
-                if local_data and url_meta.get("etag"):
-                    headers["If-None-Match"] = url_meta["etag"]
-                if local_data and url_meta.get("last_modified"):
-                    headers["If-Modified-Since"] = url_meta["last_modified"]
-
-                response = self.session.get(
-                    url, timeout=60, verify=should_verify_ssl(), headers=headers
-                )
-
-                if response.status_code == 304:
-                    if headers:
-                        return (_NOT_MODIFIED, None)
-                    response = self.session.get(url, timeout=60, verify=should_verify_ssl(), headers={})
-                    if response.status_code == 304:
-                        continue
-
-                response.raise_for_status()
-                data = response.json()
-                if not isinstance(data, dict) or type(data.get('lastModified')) is not int:
-                    continue
-                if data['lastModified'] < local_data.get('lastModified', 0):
-                    continue
-
-                # 更新该 URL 的缓存验证器
-                new_meta = {}
-                if response.headers.get("ETag"):
-                    new_meta["etag"] = response.headers["ETag"]
-                if response.headers.get("Last-Modified"):
-                    new_meta["last_modified"] = response.headers["Last-Modified"]
-                if new_meta:
-                    self._set_url_meta(url, new_meta)
-
-                return (_MODIFIED, data)
-            except requests.RequestException as e:
-                status = getattr(getattr(e, 'response', None), 'status_code', None)
-                logger.debug(f"Failed to fetch JSON from source {index}: {type(e).__name__} status={status}")
-            except json.JSONDecodeError as e:
-                logger.debug(f"Invalid JSON received from source {index}: {type(e).__name__}")
-            except Exception as e:
-                logger.debug(f"Unexpected error while fetching JSON from source {index}: {type(e).__name__}")
-        return (_ERROR, None)
+        return self._fetch_verified_json(urls, snapshot)
 
     def _fetch_verified_json(self, urls=None, snapshot=None):
         """Use only validators tied to the exact, previously verified cache."""
@@ -151,7 +99,7 @@ class CloudRes:
                         continue
                 response.raise_for_status()
                 payload = response.content
-                if not verify_cloud_config(payload):
+                if not verify_cloud_config(payload, trusted_keyring=self._trusted_keyring):
                     continue
                 data = json.loads(payload)
                 version = data.get('lastModified')
@@ -179,36 +127,21 @@ class CloudRes:
         return (_ERROR, None)
 
     def load_local_cache(self):
-        if self.signatures_required:
-            import base64
-            try:
-                with open(self.signed_cache_file, 'r', encoding='utf-8') as f:
-                    entry = json.load(f)
-                payload = base64.b64decode(entry['payload'], validate=True)
-                if verify_cloud_config(payload):
-                    data = json.loads(payload)
-                    if isinstance(data, dict) and type(data.get('lastModified')) is int and data['lastModified'] > 0:
-                        self._verified_payload = entry
-                        return data
-            except (OSError, ValueError, KeyError, TypeError, UnicodeError):
-                pass
-            logger.warning('没有有效签名的云配置缓存')
-            return {}
+        import base64
         try:
-            if os.path.exists(self.cache_file):
-                with open(self.cache_file, 'r', encoding='utf-8') as f:
-                    data = json.load(f)
-                    return data if isinstance(data, dict) and type(data.get('lastModified')) is int else {}
-            return {}
-        except json.JSONDecodeError as e:
-            logger.error(f"Failed to parse cache file: {type(e).__name__} line={e.lineno} column={e.colno}")
-            return {}
-        except IOError as e:
-            logger.error(f"Failed to read cache file: {type(e).__name__} errno={e.errno}")
-            return {}
-        except Exception as e:
-            logger.error(f"Unexpected error while loading cache file: {type(e).__name__}")
-            return {}
+            with open(self.signed_cache_file, 'r', encoding='utf-8') as stream:
+                entry = json.load(stream)
+            payload = base64.b64decode(entry['payload'], validate=True)
+            if verify_cloud_config(payload, trusted_keyring=self._trusted_keyring):
+                data = json.loads(payload)
+                if type(data.get('lastModified')) is int and data['lastModified'] > 0:
+                    self._trusted_keyring = data['signing_keys']
+                    self._verified_payload = entry
+                    return data
+        except (OSError, ValueError, KeyError, TypeError, UnicodeError):
+            pass
+        logger.warning('没有有效签名的云配置缓存')
+        return {}
 
     def update_cache_if_needed(self):
         results = queue.Queue()
@@ -254,50 +187,34 @@ class CloudRes:
         ready.wait(max(0, deadline - time.monotonic()))
 
     def _apply_fetch_result(self, status, cloud_data, background=False):
-
-        if status == _NOT_MODIFIED:
-            if self.signatures_required and cloud_data is not None:
-                import base64
-                candidate = base64.b64decode(cloud_data['payload'], validate=True)
-                current = (base64.b64decode(self._verified_payload['payload'], validate=True)
-                           if self._verified_payload else None)
-                if not current or canonical_cloud_config(candidate)[1] != canonical_cloud_config(current)[1]:
-                    return
-                # Updating a same-version ETag is optional: preserve the valid
-                # existing cache if the metadata cannot be written.
-                try:
-                    from secure_write import write_json_restricted
-                    write_json_restricted(self.signed_cache_file, cloud_data, atomic_required=True)
-                    self._verified_payload = cloud_data
-                except Exception:
-                    logger.warning("无法保存云配置缓存验证器")
-            if not background:
-                logger.info("本地配置已是最新")
-            return
-
+        import base64
         if status == _ERROR or cloud_data is None:
-            logger.warning("获取云端配置失败，将继续使用本地配置")
+            if status == _ERROR and not background:
+                logger.warning('获取已签名云配置失败，将继续使用已验证缓存')
             return
-
-        if self.signatures_required:
-            cloud_data, signed_cache = cloud_data
-
-        cloud_last_modified = cloud_data.get('lastModified', 0)
-        local_last_modified = self.local_data.get('lastModified', 0)
-        if cloud_last_modified > local_last_modified:
-            from secure_write import write_json_restricted
-            if self.signatures_required:
-                write_json_restricted(self.signed_cache_file, signed_cache, atomic_required=True)
-                self._verified_payload = signed_cache
-            else:
-                write_json_restricted(self.cache_file, cloud_data)
-            self.local_data = cloud_data
-            self._apply_high_dpi_defaults()
+        signed_cache = cloud_data if status == _NOT_MODIFIED else cloud_data[1]
+        payload = base64.b64decode(signed_cache['payload'], validate=True)
+        # Mirror downloads run concurrently: recheck trust and revision at commit time.
+        with self._apply_lock:
+            if not verify_cloud_config(payload, trusted_keyring=self._trusted_keyring):
+                return
+            data = json.loads(payload)
+            revision = data.get('lastModified')
+            current_revision = self.local_data.get('lastModified', 0)
+            if type(revision) is not int or revision <= 0 or revision < current_revision:
+                return
+            if revision == current_revision:
+                current = base64.b64decode(self._verified_payload['payload'], validate=True) if self._verified_payload else None
+                if current is None or canonical_cloud_config(current)[1] != canonical_cloud_config(payload)[1]:
+                    return
+            write_signed_json(self.signed_cache_file, signed_cache)
+            self._trusted_keyring = data['signing_keys']
+            self._verified_payload = signed_cache
+            self.local_data = data
+            if revision > current_revision:
+                self._apply_high_dpi_defaults()
             if not background:
-                logger.info("云端配置有更新，应用成功")
-        else:
-            if not background:
-                logger.info("本地配置已是最新")
+                logger.info('已验证并保存云配置')
 
     def get_channelData(self, channelName,shortGameId):
         data=self.local_data.get('data', [])

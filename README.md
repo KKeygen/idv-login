@@ -13,7 +13,7 @@
 
 ### macOS 用户
 
-请参阅 [macOS 使用教程](docs/macOS-tutorial.md)（仅支持 Apple Silicon）
+请参阅 [macOS 使用教程](https://docs.snakekiss.com/macos/)（仅支持 Apple Silicon）
 
 ### 使用预编译版本（Windows）
 1. 从本仓库的``release``页下载最新版本的可执行文件(*.exe)

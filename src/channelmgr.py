@@ -22,6 +22,7 @@ import json
 import random
 import threading
 import time
+from uuid import uuid4
 import requests
 from envmgr import genv
 from logutil import setup_logger, user_notice
@@ -780,7 +781,32 @@ class ChannelManager:
             app_state.toast(toast_text, duration=5000)
         return True
 
+    def _merge_subaccounts(self, records, game_id):
+        """Refresh the same child in place without replacing siblings or scan records."""
+        from account_list_policy import AccountListPolicy
+
+        for record in records:
+            child = record.subaccount_id
+            identity = record.sdk_identity(game_id)
+            matches = []
+            for old in self.channels:
+                if (old.record_source != "manual" or old.channel_name != record.channel_name
+                        or not cmp_game_id(old.game_id, game_id)):
+                    continue
+                bound = getattr(old, "subaccount_id", "")
+                if bound == child or (not bound and not old.crossGames and identity is not None
+                                      and AccountListPolicy.identity(old, game_id) == identity):
+                    matches.append(old)
+            if matches:
+                latest = max(matches, key=lambda item: item.last_login_time)
+                record.uuid, record.name = latest.uuid, latest.name
+                self.channels[:] = [old for old in self.channels if old not in matches]
+            record.last_login_time = time.time()
+            self.channels.append(record)
+
     def manual_import(self, channle_name: str, game_id: str, on_complete=None, login_method: str = "", on_error=None):
+        from channelHandler.subaccounts import SubaccountImport
+
         tmpData = {
             "code": str(random.randint(100000, 999999)),
             "src_client_type": 1,
@@ -796,8 +822,11 @@ class ChannelManager:
                 if on_complete:
                     on_complete(False)
                 return False
+            multi_import = issubclass(adapter, SubaccountImport)
             if channle_name == "myapp_qq":
                 tmpData["login_channel"] = "myapp"
+            if multi_import:
+                tmpData["code"] = uuid4().hex
             tmp_channel = adapter(tmpData, game_id=game_id)
             if prefix:
                 tmp_channel.uuid = prefix + tmp_channel.uuid
@@ -829,18 +858,30 @@ class ChannelManager:
                 self._credential_failure(tmp_channel, game_id, 'import.credentials', None, on_error)
             if self._pending_login_channel is tmp_channel:
                 self._pending_login_channel = None
-            if result is True:
-                tmp_channel.last_login_time = time.time()
-                self.channels.append(tmp_channel)
+            batch = multi_import and isinstance(result, list) and bool(result)
+            if result is True or batch:
+                records = result if batch else [tmp_channel]
+                previous = self.channels[:] if batch else None
                 saved = False
                 try:
+                    if batch:
+                        self._merge_subaccounts(records, game_id)
+                    else:
+                        tmp_channel.last_login_time = time.time()
+                        self.channels.append(tmp_channel)
                     self.save_records()
                     saved = True
                     from account_list_policy import AccountListPolicy
-                    AccountListPolicy(self).include_logged_in(tmp_channel)
+                    policy = AccountListPolicy(self)
+                    for record in records:
+                        policy.include_logged_in(record)
+                    result = True
                 except Exception as error:
                     if not saved:
-                        self.channels.remove(tmp_channel)
+                        if batch:
+                            self.channels[:] = previous
+                        else:
+                            self.channels.remove(tmp_channel)
                     tmp_channel.report_login_failure(game_id, 'import.selection' if saved else 'import.save',
                         '账号已保存，但游戏内切换选择未更新，请重新勾选保存' if saved else
                         '登录已完成，但账号未保存，请检查账号配置文件及目录权限后重试', error,
@@ -873,6 +914,9 @@ class ChannelManager:
         if on_complete is not None:
             self._pending_login_channel = tmp_channel
             try:
+                if multi_import:
+                    return tmp_channel.request_import_login(
+                        login_method=login_method, on_complete=_finish_import)
                 options = {}
                 worker_log = None
                 if channle_name == "myapp":
@@ -908,10 +952,13 @@ class ChannelManager:
 
                     threading.Thread(target=request_login_in_background, daemon=True).start()
             except Exception as error:
-                _finish_import(error)
+                result = _finish_import(error)
+                return result if multi_import else None
             return
 
         try:
+            if multi_import:
+                return _finish_import(tmp_channel.request_import_login(login_method=login_method))
             return _login_finished(tmp_channel.request_user_login())
         except Exception as error:
             return _finish_import(error)

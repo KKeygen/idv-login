@@ -492,7 +492,7 @@ def main_ui_server(
         print("已关闭。")
         
 
-def download_file(filename):
+def download_file(filename, directory="."):
     """
     下载文件到当前目录
     """
@@ -507,22 +507,34 @@ def download_file(filename):
         if response.status_code != 200:
             print(f"下载文件 {filename} 失败，状态码：{response.status_code}")
             return False
-    with open(filename, "wb") as f:
+    destination = os.path.join(directory, filename)
+    with open(destination, "wb") as f:
         f.write(response.content)
+    if sys.platform == "darwin":
+        os.chmod(destination, 0o644)
     #如果文件名以.zip结尾，原地解压
     if filename.endswith(".zip"):
-        with zipfile.ZipFile(filename, 'r') as zip_ref:
-            base_dir = os.path.realpath(".")
+        with zipfile.ZipFile(destination, 'r') as zip_ref:
+            base_dir = os.path.realpath(directory)
             for member in zip_ref.namelist():
-                member_path = os.path.realpath(os.path.join(".", member))
+                member_path = os.path.realpath(os.path.join(directory, member))
                 if os.path.commonpath([base_dir, member_path]) != base_dir:
                     raise Exception(f"Zip path traversal detected: {member}")
-            zip_ref.extractall(".")
+            # The shipped core uses only stored/deflate members. Avoid the old
+            # stdlib bzip2/LZMA decompression paths for downloaded executables.
+            if any(info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)
+                   for info in zip_ref.infolist()):
+                raise ValueError("下载核心压缩格式不受支持")
+            zip_ref.extractall(directory)
+            if sys.platform == "darwin":
+                for info in zip_ref.infolist():
+                    if not info.is_dir():
+                        os.chmod(os.path.join(directory, info.filename), 0o644)
         #删除压缩包
-        os.remove(filename)
+        os.remove(destination)
     return True
 
-def ensure_binary():
+def ensure_binary(directory="."):
     """Ensure the download core and its companion files are available."""
     print("正在检查并下载依赖...")
     dependencies = (
@@ -531,9 +543,9 @@ def ensure_binary():
         ("aria2c.exe", "aria2c.exe"),
     )
     for installed_name, download_name in dependencies:
-        if os.path.exists(installed_name):
+        if os.path.exists(os.path.join(directory, installed_name)):
             continue
-        if not download_file(download_name):
+        if not download_file(download_name, directory):
             return False
     return True
 

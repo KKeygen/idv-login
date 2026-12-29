@@ -5,6 +5,12 @@ permissions:
 
 on:
     workflow_dispatch:
+      inputs:
+        macos_version:
+          description: 'macOS 构建版本；开发测试请保留 +mac.dev'
+          type: string
+          required: true
+          default: 'v6.3.5-stable+mac.dev'
 
 jobs:
   build-windows:
@@ -146,40 +152,34 @@ jobs:
             .\dist-installer\idv-login-${{github.ref_name}}-Py${{ matrix.python-version }}.exe
 
   build-macos:
-    runs-on: macos-latest
-    env:
-      PYTHON_VERSION: "3.12"
+    runs-on: macos-15
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
-          python-version: ${{ env.PYTHON_VERSION }}
-          cache: 'pip'
-
-      - name: Install dependencies
+          python-version: '3.12'
+      - name: Build code with the published macOS runtimes (no uploads)
+        env:
+          VERSION: ${{ inputs.macos_version }}
         run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install pyinstaller
-
-      - name: Insert build info
-        shell: bash
-        run: |
-          echo 'BUILD_INFO="Build in ${{github.run_id}}(${{github.sha}})"' > src/buildinfo.py
-          echo 'VERSION="${{github.ref_name}}"' >> src/buildinfo.py
-
-      - name: Build with PyInstaller
-        run: |
-          NAME="idv-login-${{github.ref_name}}-mac"
-          pyinstaller -F src/main.py -n "$NAME" -i assets/icon.ico
-        shell: bash
-
-      - name: Archive production artifacts
+          python tools/build_macos_portable.py \
+            --version "$VERSION" --output "$RUNNER_TEMP/macos-staging.zip" \
+            --reuse-runtime assets/macos-runtime-components.json
+          python tools/publish_macos_cdn.py \
+            --bundle "$RUNNER_TEMP/macos-staging.zip" \
+            --manifest "$RUNNER_TEMP/macos-staging.manifest.json" --output dist-macos
+      - name: Archive macOS release files
         uses: actions/upload-artifact@v4
         with:
-          name: macos-pyinstaller
+          name: macos-portable
           path: |
-            dist/idv-login-${{github.ref_name}}-mac
+            dist-macos/*-mac-code.zip
+            dist-macos/run-mac-staging.sh
+            dist-macos/macos-runtime-manifest.json
+          if-no-files-found: error
+      - name: Archive macOS verification records
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-verification-macos
+          path: dist-macos/*.verification.json
+          if-no-files-found: error

@@ -41,11 +41,13 @@ python src/main.py --proxy-port 10717
 python src/main.py --uri "idvlogin://..."
 ```
 
-- macOS 脚本入口：
+- macOS 脚本入口（正式发行的 SH 和代码 ZIP 配套使用，参见 https://docs.snakekiss.com/macos/）：
 
 ```bash
 bash run-mac.sh
 ```
+
+- 新版 macOS 构建用 `tools/build_macos_portable.py --reuse-runtime assets/macos-runtime-components.json`，再用 `tools/publish_macos_cdn.py` 生成安装器和代码 ZIP。日常发版不重新上传运行时；更改依赖后需更新复用清单。
 
 - Windows README 中的单文件构建示例：
 

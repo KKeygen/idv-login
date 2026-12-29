@@ -34,6 +34,9 @@ class DynamicGameCatalog:
     HOMEPAGE_URL = (
         "https://loadingbaycn.webapp.163.com/app/v1/game_store/homepage_info"
     )
+    FEATURE_GAMES_URL = (
+        "https://loadingbaycn.webapp.163.com/app/v1/download_client/feature_games"
+    )
     APP_DETAIL_URL = (
         "https://loadingbaycn.webapp.163.com/app/v1/game_library/app"
         "?force=1&app_id={}"
@@ -45,7 +48,7 @@ class DynamicGameCatalog:
         "https://api.loadingbay.com/app/v1/game_library/app"
         "?force=1&app_id={}"
     )
-    CACHE_SCHEMA_VERSION = 6
+    CACHE_SCHEMA_VERSION = 7
     DEFAULT_REFRESH_INTERVAL = 24 * 60 * 60
 
     _MODIFIED = "modified"
@@ -79,7 +82,7 @@ class DynamicGameCatalog:
         try:
             with open(self.cache_file, "r", encoding="utf-8") as cache_handle:
                 data = json.load(cache_handle)
-            if data.get("schema_version") in (5, self.CACHE_SCHEMA_VERSION):
+            if data.get("schema_version") in (5, 6, self.CACHE_SCHEMA_VERSION):
                 if data.get("schema_version") != self.CACHE_SCHEMA_VERSION:
                     # Keep the last usable Fever catalog while fetching the
                     # additional source and newly retained visual fields.
@@ -98,6 +101,7 @@ class DynamicGameCatalog:
             "game_configs": {},
             "pay_configs": {},
             "homepage_apps_cn": [],
+            "feature_apps_cn": [],
             "homepage_apps_oversea": [],
             "homepage_apps": [],
             "app_details": {},
@@ -157,7 +161,7 @@ class DynamicGameCatalog:
             return data.get("gameConfigList", []) if isinstance(data, dict) else []
         if source_key == "pay_homepage":
             return payload.get("result", {}).get("configs", [])
-        if source_key in ("homepage_info", "oversea_recommend"):
+        if source_key in ("homepage_info", "feature_games", "oversea_recommend"):
             return payload.get("data", {})
         return payload
 
@@ -182,6 +186,11 @@ class DynamicGameCatalog:
                 return self._NOT_MODIFIED, None, dict(previous_meta)
             response.raise_for_status()
             payload = response.json()
+            if source_key == "feature_games" and (
+                not isinstance(payload, dict) or payload.get("code") != 200
+                or not isinstance(payload.get("data"), list)
+            ):
+                raise ValueError("Invalid featured game directory response")
             if source_key == "pay_homepage" and (
                 not isinstance(payload, dict)
                 or payload.get("code") != 0
@@ -307,6 +316,14 @@ class DynamicGameCatalog:
         visit(payload.get("data", {}))
         return list(apps_by_id.values())
 
+    @classmethod
+    def _normalize_feature_apps(cls, payload: dict) -> List[dict]:
+        # This list omits app_type; the fetched app detail supplies the final type.
+        return cls._normalize_homepage_apps(
+            {"data": [{"app_data": app} for app in payload.get("data", [])]},
+            default_app_type=1,
+        )
+
     @staticmethod
     def _normalize_app_detail(payload: dict, expected_app_id: int) -> Optional[dict]:
         if payload.get("code") != 200 or not isinstance(payload.get("data"), dict):
@@ -332,13 +349,16 @@ class DynamicGameCatalog:
         for app in homepage_apps:
             app_id = app.get("app_id")
             catalog_source = str(app.get("catalog_source") or "cn")
+            detail_key = f"{catalog_source}:{app_id}"
+            detail = app_details.get(detail_key, {})
+            app_type = int(detail.get("app_type") or app.get("app_type") or 1)
+            if app_type not in (1, 3):
+                continue
             # type=3 为模拟器移动游戏（APK，无 Windows 启动路径）：仅展示，标记 fever_display
-            if int(app.get("app_type") or 1) == 3:
+            if app_type == 3:
                 platform_type = "fever_display"
             else:
                 platform_type = "fever"
-            detail_key = f"{catalog_source}:{app_id}"
-            detail = app_details.get(detail_key, {})
             short_id = str(detail.get("game_id") or "").strip()
             if not short_id:
                 continue
@@ -354,6 +374,9 @@ class DynamicGameCatalog:
                 existing["distribution_sources"].setdefault(
                     str(app_id), catalog_source
                 )
+                if existing["platform_type"] == "fever_display" and platform_type == "fever":
+                    existing.update(platform_type="fever", catalog_app_id=app_id,
+                                    catalog_source=catalog_source, launcher=dict(detail))
                 continue
             games_by_short_id[short_id] = {
                 "game_id": cloud_game_id or short_id,
@@ -459,6 +482,10 @@ class DynamicGameCatalog:
                     "homepage_apps_cn", [], self._normalize_homepage_apps,
                 ),
                 (
+                    "feature_games", self.FEATURE_GAMES_URL, None,
+                    "feature_apps_cn", [], self._normalize_feature_apps,
+                ),
+                (
                     "oversea_recommend", self.OVERSEA_RECOMMEND_URL, None,
                     "homepage_apps_oversea", [],
                     lambda payload: self._normalize_homepage_apps(
@@ -480,10 +507,11 @@ class DynamicGameCatalog:
                     self._cache[cache_key] = normalized
                     changed = True
 
-            homepage_apps = (
-                list(self._cache.get("homepage_apps_cn", []))
-                + list(self._cache.get("homepage_apps_oversea", []))
-            )
+            apps_by_id = {}
+            for cache_key in ("homepage_apps_cn", "feature_apps_cn", "homepage_apps_oversea"):
+                for app in self._cache.get(cache_key, []):
+                    apps_by_id.setdefault((app.get("catalog_source") or "cn", app["app_id"]), app)
+            homepage_apps = list(apps_by_id.values())
             if homepage_apps != self._cache.get("homepage_apps", []):
                 self._cache["homepage_apps"] = homepage_apps
                 changed = True

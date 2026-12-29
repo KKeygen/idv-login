@@ -210,6 +210,8 @@ def install_import_hook():
     存放在用户工作目录，并通过精确模块名的 import hook 优先加载。
     """
     global _import_hook_installed
+    if not _is_macos_pyinstaller():
+        return
     if _import_hook_installed:
         return
     module_paths = _get_active_overlay_paths()
@@ -336,8 +338,6 @@ def _download_text(url: str, fallbacks: List[str], expected_sha256: str = "") ->
 def _hotfix_source_hash(item, required=False):
     """Read the source hash only when this hotfix is about to be applied."""
     source = item.get('source_sha256', '')
-    if not source and not required:
-        return ''
     if not isinstance(source, str) or not re.fullmatch(r'[0-9a-f]{64}', source):
         raise ValueError('热更新缺少有效的源码 SHA-256')
     return source
@@ -401,10 +401,7 @@ def restart_self(reason: str = "", *, debug_mode=None, finish_hotfix=False):
         except Exception:
             pass
 
-    if getattr(sys, 'frozen', False):
-        args = [sys.executable] + sys.argv[1:]
-    else:
-        args = [sys.executable] + sys.argv
+    args = genv.get("TOOL_COMMAND") + sys.argv[1:]
 
     args = _restart_debug_args(args, debug_mode)
     if finish_hotfix and "--finish-hotfix" not in args:
@@ -463,6 +460,11 @@ def _apply_one(item: dict, require_hashes: bool = False, *, staged_source=None) 
             return False, f"下载失败: {url} ({err})"
     else:
         content = staged_source
+    try:
+        if hashlib.sha256(content).hexdigest() != _hotfix_source_hash(item, True):
+            return False, '热更新源码 SHA-256 不匹配'
+    except ValueError as error:
+        return False, str(error)
 
     backup_path = _next_backup_path(target_path)
 
@@ -609,6 +611,11 @@ def _apply_one_overlay(
             return False, f"下载失败: {url} ({err})"
     else:
         content = staged_source
+    try:
+        if hashlib.sha256(content).hexdigest() != _hotfix_source_hash(item, True):
+            return False, '热更新源码 SHA-256 不匹配'
+    except ValueError as error:
+        return False, str(error)
 
     patch_root = os.path.join(_overlay_root(), _safe_hotfix_dir_name(hotfix_id))
     target_path = os.path.join(patch_root, *module_name.split(".")) + ".py"

@@ -49,6 +49,29 @@ DEFAULT_PROXY_PORT = 10717
 
 # Compat mode reverse proxy port (HTTPS 443)
 COMPAT_HTTPS_PORT = 443
+_compat_alias_created = False
+
+
+def prepare_compat_loopback():
+    """Use a separate loopback address on macOS without disturbing other services."""
+    global _compat_alias_created
+    if sys.platform != "darwin":
+        return
+    listen_host = genv.get("COMPAT_LISTEN_HOST")
+    result = subprocess.run(['/sbin/ifconfig', 'lo0'], check=True, capture_output=True, text=True)
+    if any(line.split()[:2] == ['inet', listen_host] for line in result.stdout.splitlines()):
+        return
+    subprocess.run(['/sbin/ifconfig', 'lo0', 'alias', listen_host, 'up'],
+                   check=True, capture_output=True, text=True)
+    _compat_alias_created = True
+
+
+def cleanup_compat_loopback():
+    global _compat_alias_created
+    if _compat_alias_created:
+        subprocess.run(['/sbin/ifconfig', 'lo0', '-alias', genv.get("COMPAT_LISTEN_HOST")],
+                       check=True, capture_output=True, text=True)
+        _compat_alias_created = False
 
 
 # ==================================================================
@@ -67,7 +90,7 @@ def _is_ipv4(s: str) -> bool:
 def add_custom_dns(domain: str, port: int, ip: str):
     """添加自定义 DNS 解析结果，防止 DNS 回环。
 
-    在兼容模式下，Hosts 文件或 NRPT 将目标域名指向 127.0.0.1。
+    在兼容模式下，Hosts 文件或 NRPT 将目标域名指向 COMPAT_LISTEN_HOST。
     当 mitmproxy 需要将请求转发到真实服务器时，必须绕过系统 DNS，
     直接使用预解析的真实 IP。
 
@@ -579,6 +602,16 @@ def remove_all_nrpt_rules() -> bool:
 
 def flush_dns_cache() -> bool:
     """刷新 DNS 缓存。"""
+    if sys.platform == "darwin":
+        try:
+            for command in (["/usr/bin/dscacheutil", "-flushcache"],
+                            ["/usr/bin/killall", "-HUP", "mDNSResponder"]):
+                subprocess.run(command, capture_output=True, timeout=10, check=True)
+            logger.debug("已刷新 macOS DNS 缓存")
+            return True
+        except (OSError, subprocess.SubprocessError) as e:
+            logger.warning(f"刷新 macOS DNS 缓存失败: {type(e).__name__}")
+            return False
     if sys.platform != "win32":
         return True
 
@@ -703,7 +736,8 @@ class DnsPolicyManager:
             logger.debug("DNS 策略已设置 (方式: NRPT)")
             return True
 
-        logger.warning("NRPT 设置失败，尝试 Hosts 方式")
+        if sys.platform == "win32":
+            logger.warning("NRPT 设置失败，尝试 Hosts 方式")
 
         # 回退到 Hosts 文件方式
         logger.debug("使用 Hosts 文件方式进行 DNS 劫持")
@@ -790,6 +824,7 @@ class MitmProxyManager:
         self.addon = addon
         self.port = port
         self.mode = mode
+        self.listen_host = genv.get("COMPAT_LISTEN_HOST") if mode == "compat" else "127.0.0.1"
         self.debug = bool(debug)
         self._thread: threading.Thread | None = None
         self._master = None
@@ -816,11 +851,12 @@ class MitmProxyManager:
 
     def _resolve_port(self):
         """If the configured port is occupied, pick an available one."""
+        import socket
         # In compat mode, we must use port 443
         if self.mode == "compat":
-            if not self._is_port_available(COMPAT_HTTPS_PORT):
-                logger.error(f"兼容模式需要端口 {COMPAT_HTTPS_PORT}，但该端口已被占用")
-                raise RuntimeError(f"Port {COMPAT_HTTPS_PORT} is not available for compat mode")
+            # Preserve errno: permission/address errors are not port conflicts.
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+                listener.bind((self.listen_host, COMPAT_HTTPS_PORT))
             self.port = COMPAT_HTTPS_PORT
             return
 
@@ -880,7 +916,7 @@ class MitmProxyManager:
             raise RuntimeError("mitmproxy 监听启动失败") from error
 
         mode_desc = "兼容模式 (反向代理)" if self.mode == "compat" else "常规代理模式"
-        logger.info(f"mitmproxy {mode_desc}已就绪，监听端口 {self.port}")
+        logger.info(f"mitmproxy {mode_desc}已就绪，监听地址 {self.listen_host}:{self.port}")
 
     def _listener_ready(self):
         if self._stop_requested.is_set():
@@ -892,7 +928,7 @@ class MitmProxyManager:
             for address in server.listen_addrs
         ] if proxyserver else []
         for host, port, *_ in addresses:
-            if host == "127.0.0.1" and (self.port == 0 or port == self.port):
+            if host == self.listen_host and (self.port == 0 or port == self.port):
                 self.port = port
                 self._ready = True
                 self._startup_complete.set()
@@ -952,13 +988,13 @@ class MitmProxyManager:
 
         if self.mode == "compat":
             # 兼容模式：作为反向代理监听 443 端口
-            # 客户端（游戏）的 DNS 被劫持到 127.0.0.1，会直接连接 127.0.0.1:443
+            # hosts 与监听地址一致；macOS 使用独立的 127.0.0.2:443。
             # 使用 reverse 模式将请求转发到默认目标服务器
             # _CompatModeAddon 会根据 Host 头将请求路由到正确的服务器
             _patch_mitmproxy_reverse_https_tcp_only()
             default_target = genv.get("DOMAIN_TARGET", "service.mkey.163.com")
             opts = Options(
-                listen_host="127.0.0.1",
+                listen_host=self.listen_host,
                 listen_port=self.port,
                 confdir=confdir,
                 ssl_insecure=False,
@@ -1106,7 +1142,7 @@ def _patch_mitmproxy_reverse_https_tcp_only():
 class _CompatModeAddon:
     """兼容模式的请求重写 addon。
 
-    在兼容模式下，客户端直接连接到 127.0.0.1:443，
+    在兼容模式下，客户端直接连接到 COMPAT_LISTEN_HOST:443，
     mitmproxy 使用反向代理模式接收请求。
     此 addon 负责根据 Host 头将请求路由到正确的上游服务器。
     """
